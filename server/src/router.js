@@ -6,22 +6,25 @@ import { local } from './providers/local.js'
  *  then unlimited-but-local Ollama, then the never-fails offline stub. */
 export const CHAIN = [gemini, groq, openrouter, ollama, local]
 
-/** A provider that just rate-limited us is skipped until this timestamp. */
+/** Skip-until timestamps, keyed per provider AND capability: a provider failing
+ *  at vision says nothing about whether it can still answer chat, and benching
+ *  it everywhere was throwing away working capacity. */
 const cooldown = new Map()
+const key = (name, capability) => `${name}:${capability}`
 
 function usable(p, capability) {
   if (!p.available()) return false
   if (capability === 'vision' && !p.supportsVision) return false
   if (capability === 'embed' && !p.embed) return false
-  const until = cooldown.get(p.name) ?? 0
+  const until = cooldown.get(key(p.name, capability)) ?? 0
   return Date.now() >= until
 }
 
-function penalise(name, err) {
+function penalise(name, capability, err) {
   const msg = String(err?.message ?? err)
   // 429 / quota errors earn a long timeout; transient errors a short one.
   const rateLimited = /\b429\b|quota|rate.?limit|resource.?exhausted/i.test(msg)
-  cooldown.set(name, Date.now() + (rateLimited ? 10 * 60_000 : 45_000))
+  cooldown.set(key(name, capability), Date.now() + (rateLimited ? 10 * 60_000 : 45_000))
 }
 
 export async function run(capability, payload) {
@@ -36,10 +39,10 @@ export async function run(capability, payload) {
     try {
       const started = Date.now()
       const result = await fn.call(provider, payload)
-      cooldown.delete(provider.name)
+      cooldown.delete(key(provider.name, capability))
       return { ...result, provider: provider.name, ms: Date.now() - started }
     } catch (err) {
-      penalise(provider.name, err)
+      penalise(provider.name, capability, err)
       errors.push(`${provider.name}: ${String(err?.message ?? err).slice(0, 200)}`)
     }
   }
@@ -54,6 +57,9 @@ export function status() {
     available: p.available(),
     vision: Boolean(p.supportsVision),
     embed: Boolean(p.embed),
-    cooldownMs: Math.max(0, (cooldown.get(p.name) ?? 0) - Date.now()),
+    cooldownMs: Math.max(
+      0,
+      Math.max(...['chat', 'vision', 'embed'].map(c => cooldown.get(key(p.name, c)) ?? 0)) - Date.now(),
+    ),
   }))
 }

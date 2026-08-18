@@ -94,8 +94,8 @@ provider on a 10-minute cooldown, other errors 45 seconds.
 
 | Order | Provider | Free tier |
 |---|---|---|
-| 1 | Gemini 2.5 Flash | ~1,500 req/day, no card |
-| 2 | Groq | 14,400 req/day, no card |
+| 1 | Gemini 2.5 Flash | ~1,500 req/day, no card — **the only free source of vision (handwriting OCR)** |
+| 2 | Groq | 14,400 req/day, no card — text + Whisper, no vision model |
 | 3 | OpenRouter | pooled free models |
 | 4 | Ollama | unlimited, fully offline, no key |
 | 5 | built-in fallback | extractive summary + hashed embedding |
@@ -106,6 +106,19 @@ Speech-to-text runs on its own short chain — Groq Whisper large-v3-turbo, then
 audio — because it needs real timestamps, not just text. There is no offline fallback for
 speech; without one of those two keys the Lecture panel says so plainly instead of
 pretending.
+
+**Model ids go stale.** Groq's catalogue turns over, and a retired id 404s on every call.
+Check what your account actually has before trusting the defaults, and override via env
+rather than editing source:
+
+```bash
+curl https://api.groq.com/openai/v1/models -H "authorization: Bearer $GROQ_API_KEY"
+```
+
+Groq currently ships no vision model on the free tier, so it declares itself text-only and
+the router skips it for OCR instead of failing. **Handwriting transcription therefore needs
+a Gemini key**; a Groq key alone gives you lecture transcription, summaries, flashcards and
+Q&A, but not handwriting OCR.
 
 ## Getting it on your iPad
 
@@ -147,10 +160,8 @@ scrolling a 50-page document never mounts more than four pages.
   with a Safari-compatible `audio/mp4` fallback, stroke timestamping, replay seek), but
   the automated browser here has no microphone, so recording and playback have only been
   verified by inspection — not by running them. Test this first on real hardware.
-- **Lecture transcription is verified only against a stubbed API response.** The request
-  shape, segment parsing, second-to-millisecond conversion, ordering and size guards are
-  unit-tested, and the panel, alignment, seeking and search were verified against seeded
-  segments — but no real audio has been sent to Whisper, because that needs a key.
+- Handwriting OCR needs a Gemini key — Groq has no free vision model (see above). With a
+  Groq key alone, notes are still embedded and searchable, but handwriting is not read.
 - Groq caps free uploads at 25 MB, which is roughly a 90-minute Opus recording. Longer
   lectures need chunking, which would mean re-encoding; today the app reports the limit
   rather than silently truncating.

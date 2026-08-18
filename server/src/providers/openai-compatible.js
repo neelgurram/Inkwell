@@ -68,25 +68,39 @@ export function openAICompatible(config) {
       return complete(messages, visionModel(), { json, maxTokens, temperature: 0.1 })
     },
 
-    async embed({ texts }) {
-      if (!defaultEmbedModel) throw new Error(`${name} has no embedding model`)
-      const model = process.env[embedModelEnv] || defaultEmbedModel
-      const data = await post('/embeddings', { model, input: texts })
-      const vectors = (data.data ?? []).map(d => d.embedding)
-      if (vectors.length !== texts.length) throw new Error(`${name} embed length mismatch`)
-      return { vectors, model }
-    },
+    // Only expose embed() when the provider actually has an embedding model.
+    // Groq and OpenRouter (as configured) do not, and a stub that always threw
+    // meant the router "tried" them, failed, and put them on cooldown — which
+    // took them out of the CHAT chain too.
+    ...(defaultEmbedModel
+      ? {
+          async embed({ texts }) {
+            const model = process.env[embedModelEnv] || defaultEmbedModel
+            const data = await post('/embeddings', { model, input: texts })
+            const vectors = (data.data ?? []).map(d => d.embedding)
+            if (vectors.length !== texts.length) throw new Error(`${name} embed length mismatch`)
+            return { vectors, model }
+          },
+        }
+      : {}),
   }
 }
 
+// Groq's catalogue turns over often, and a model id that no longer exists 404s
+// on every call. Verify with:
+//   curl https://api.groq.com/openai/v1/models -H "authorization: Bearer $GROQ_API_KEY"
+// and override GROQ_MODEL / GROQ_VISION_MODEL rather than editing this file.
 export const groq = openAICompatible({
   name: 'groq',
   baseUrl: 'https://api.groq.com/openai/v1',
   apiKeyEnv: 'GROQ_API_KEY',
   textModelEnv: 'GROQ_MODEL',
-  defaultTextModel: 'llama-3.3-70b-versatile',
+  defaultTextModel: 'openai/gpt-oss-120b',
   visionModelEnv: 'GROQ_VISION_MODEL',
-  defaultVisionModel: 'meta-llama/llama-4-scout-17b-16e-instruct',
+  // No vision model ships on the current free catalogue, so Groq declares
+  // itself text-only and the router skips it for OCR instead of 404ing. Set
+  // GROQ_VISION_MODEL if one becomes available on your account.
+  defaultVisionModel: undefined,
 })
 
 export const openrouter = openAICompatible({
