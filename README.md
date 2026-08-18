@@ -46,6 +46,15 @@ export the flattened result back out as PDF, or a single page as PNG.
 offset into the audio. In replay mode, ink that had not been written yet is ghosted, and
 tapping any stroke jumps the recording to the moment you wrote it.
 
+**Lecture transcription** — the part Notability does not do. The recording is sent to
+Whisper (free on Groq) and comes back as timestamped segments on the *same millisecond
+timeline the strokes are stamped against*. The Lecture panel follows along as the audio
+plays, each line shows how much ink you wrote while it was being said, and tapping a line
+jumps the recording there. Searching for a phrase nobody wrote down but the lecturer said
+finds it and takes you to the second it was spoken. The transcript also feeds summaries,
+flashcards and Q&A, so the AI works from what was *said* as well as what you managed to
+write.
+
 **AI** — transcribe handwriting page by page with a vision model, summarise, auto-tag and
 title, generate flashcards with SM-2-lite scheduling, and ask questions grounded in your
 own notes with citations. Semantic search embeds each note and ranks by cosine similarity.
@@ -76,6 +85,11 @@ provider on a 10-minute cooldown, other errors 45 seconds.
 
 Only step 5 is guaranteed present, which is why the app never hard-fails without keys.
 
+Speech-to-text runs on its own short chain — Groq Whisper large-v3-turbo, then Gemini
+audio — because it needs real timestamps, not just text. There is no offline fallback for
+speech; without one of those two keys the Lecture panel says so plainly instead of
+pretending.
+
 ## Getting it on your iPad
 
 **During development** — the dev server already binds `0.0.0.0`. Find your machine's LAN
@@ -94,12 +108,29 @@ iPad notes: iOS caps PWA offline storage near 50 MB, which is why PDF rasters an
 are kept out of the precache. If an update does not appear, force-quit the app and reopen
 it — Safari sometimes holds the old service worker.
 
+## Performance
+
+Pages are virtualized: only those within about half a screen of the viewport hold a
+canvas, and the live drawing buffer is allocated on pointer-down and released on
+pointer-up. Without this a 50-page imported PDF allocated roughly 3.2 GB of canvas backing
+store on an iPad and Safari killed the tab; the same 5-page document now sits at 16.6 MB
+instead of 83 MB. Committing a stroke repaints only the new ink rather than the whole
+page, so commit-to-pixels stays around 20-30 ms with 400+ strokes on a page instead of
+growing with every stroke written.
+
 ## Known limitations
 
 - **Audio recording is untested end-to-end.** The code path is complete (MediaRecorder
   with a Safari-compatible `audio/mp4` fallback, stroke timestamping, replay seek), but
   the automated browser here has no microphone, so recording and playback have only been
   verified by inspection — not by running them. Test this first on real hardware.
+- **Lecture transcription is verified only against a stubbed API response.** The request
+  shape, segment parsing, second-to-millisecond conversion, ordering and size guards are
+  unit-tested, and the panel, alignment, seeking and search were verified against seeded
+  segments — but no real audio has been sent to Whisper, because that needs a key.
+- Groq caps free uploads at 25 MB, which is roughly a 90-minute Opus recording. Longer
+  lectures need chunking, which would mean re-encoding; today the app reports the limit
+  rather than silently truncating.
 - Handwriting OCR quality depends entirely on the provider. The offline fallback cannot
   read images at all, so transcription needs a real key or Ollama with a vision model.
 - Supabase sync is push-only so far; it mirrors this device's data but does not yet pull

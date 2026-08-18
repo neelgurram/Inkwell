@@ -237,6 +237,9 @@ export interface SearchHit {
   score: number
   snippet: string
   kind: 'keyword' | 'semantic'
+  /** Set when the match came from the lecture transcript, so the UI can offer
+   *  to jump the recording straight to the moment it was said. */
+  atMs?: number
 }
 
 /** Literal keyword search across titles, typed text boxes and OCR transcripts. */
@@ -257,14 +260,24 @@ export async function keywordSearch(query: string): Promise<SearchHit[]> {
     haystacks.push(typed.map(t => t.text ?? '').join(' '))
     const blob = haystacks.join('\n')
     const idx = blob.toLowerCase().indexOf(q)
-    if (idx === -1) continue
+
+    // The lecture transcript is searched separately from the written note so a
+    // hit can carry the moment it was spoken rather than just the note it lives in.
+    const segments = await db.segments.where('noteId').equals(note.id).sortBy('start')
+    const spoken = segments.find(s => s.text.toLowerCase().includes(q))
+
+    if (idx === -1 && !spoken) continue
     const titleHit = note.title.toLowerCase().includes(q)
     hits.push({
       note,
       notebook: notebooks.get(note.notebookId),
-      score: titleHit ? 1 : 0.6,
-      snippet: blob.slice(Math.max(0, idx - 60), idx + 120).replace(/\s+/g, ' ').trim(),
+      score: titleHit ? 1 : idx !== -1 ? 0.6 : 0.5,
+      snippet:
+        idx !== -1
+          ? blob.slice(Math.max(0, idx - 60), idx + 120).replace(/\s+/g, ' ').trim()
+          : `🎤 ${spoken!.text}`,
       kind: 'keyword',
+      atMs: idx === -1 && spoken ? spoken.start : undefined,
     })
   }
   return hits.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt)
@@ -285,12 +298,21 @@ export async function ensureSeed() {
   return seeding
 }
 
-/** Plain-text projection of a note, used for search indexing and AI prompts. */
+/** Plain-text projection of a note, used for search indexing and AI prompts.
+ *  Handwriting and typed text come first so that callers which truncate still
+ *  keep what the student actually wrote; the lecture transcript follows. */
 export async function noteText(noteId: string): Promise<string> {
   const note = await db.notes.get(noteId)
   if (!note) return ''
   const typed = await db.items.where('noteId').equals(noteId).filter(i => i.kind === 'text').toArray()
-  return [note.title, note.transcript ?? '', typed.map(t => t.text ?? '').join('\n')]
+  const segments = await db.segments.where('noteId').equals(noteId).sortBy('start')
+  const lecture = segments.map(s => s.text).join(' ')
+  return [
+    note.title,
+    note.transcript ?? '',
+    typed.map(t => t.text ?? '').join('\n'),
+    lecture ? `Lecture transcript:\n${lecture}` : '',
+  ]
     .filter(Boolean)
     .join('\n')
     .trim()

@@ -143,7 +143,11 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     playheadMs, selection, setSelection, clearSelection, setTool,
   } = useUI()
 
-  const strokes = useLiveQuery(() => db.strokes.where('pageId').equals(page.id).toArray(), [page.id]) ?? []
+  // sortBy('createdAt'), not toArray(): Dexie returns rows in primary-key order,
+  // and the primary key is a uuid, so plain toArray() gives essentially random
+  // z-order — a highlighter could land on top of ink drawn after it, and the
+  // editor could disagree with the exported PDF. Draw order is creation order.
+  const strokes = useLiveQuery(() => db.strokes.where('pageId').equals(page.id).sortBy('createdAt'), [page.id]) ?? []
   const items = useLiveQuery(() => db.items.where('pageId').equals(page.id).toArray(), [page.id]) ?? []
   const bg = useBlobImage(`pdf:${page.id}`, page.pdfBitmap)
 
@@ -187,11 +191,47 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [imageItems.map(i => i.id).join(',')])
 
+  /** What the base canvas currently shows. If only new strokes have been
+   *  appended since, we draw those alone instead of repainting the whole page —
+   *  otherwise every pen stroke costs a full redraw of every earlier stroke,
+   *  which turns into visible lag by the end of a long lecture. */
+  const painted = useRef<{ sig: string; ids: string[] }>({ sig: '', ids: [] })
+
   const redraw = useCallback(() => {
     const canvas = baseRef.current
     if (!canvas) return
     const ctx = canvas.getContext('2d')
     if (!ctx) return
+
+    const selStrokes = new Set(selection.strokeIds)
+    const selItems = new Set(selection.itemIds)
+    const strokeIds = strokes.map(s => s.id)
+
+    // Anything outside the stroke list that changes forces a full repaint.
+    const sig = JSON.stringify([
+      page.id, page.background, page.width, page.height, renderScale, playheadMs,
+      Boolean(bg), selection.strokeIds, selection.itemIds,
+      shapeItems.map(i => `${i.id}:${i.x}:${i.y}:${i.w}:${i.h}`),
+      imageItems.map(i => `${i.id}:${i.x}:${i.y}:${i.w}:${i.h}:${imageMap[i.id] ? 1 : 0}`),
+    ])
+
+    const prev = painted.current
+    const appendOnly =
+      sig === prev.sig &&
+      strokeIds.length > prev.ids.length &&
+      prev.ids.every((id, i) => strokeIds[i] === id)
+
+    if (appendOnly) {
+      ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0)
+      for (let i = prev.ids.length; i < strokes.length; i++) {
+        const s = strokes[i]
+        const future = playheadMs !== null && s.audioStart !== null && s.audioStart > playheadMs
+        drawStroke(ctx, s, { dim: future, highlight: selStrokes.has(s.id) })
+      }
+      painted.current = { sig, ids: strokeIds }
+      return
+    }
+
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     ctx.scale(renderScale, renderScale)
@@ -202,14 +242,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       if (img) ctx.drawImage(img, item.x, item.y, item.w, item.h)
     }
 
-    const selStrokes = new Set(selection.strokeIds)
-    for (const s of strokes) {
-      // During replay, ink that has not been written yet stays ghosted.
-      const future = playheadMs !== null && s.audioStart !== null && s.audioStart > playheadMs
-      drawStroke(ctx, s, { dim: future, highlight: selStrokes.has(s.id) })
-    }
-
-    const selItems = new Set(selection.itemIds)
+    // Shapes before ink, matching compose.ts, so handwriting always sits on top
+    // and an append-only repaint can never slide a stroke under a shape.
     for (const item of shapeItems) {
       const future = playheadMs !== null && item.audioStart !== null && item.audioStart > playheadMs
       drawShape(ctx, item, future)
@@ -221,6 +255,14 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         ctx.restore()
       }
     }
+
+    for (const s of strokes) {
+      // During replay, ink that has not been written yet stays ghosted.
+      const future = playheadMs !== null && s.audioStart !== null && s.audioStart > playheadMs
+      drawStroke(ctx, s, { dim: future, highlight: selStrokes.has(s.id) })
+    }
+
+    painted.current = { sig, ids: strokeIds }
   }, [page, bg, strokes, shapeItems, imageItems, imageMap, playheadMs, selection, renderScale])
 
   useEffect(() => {
@@ -240,9 +282,19 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     [page.width, page.height],
   )
 
+  /** The live overlay is a second full-page buffer — at renderScale 2 that is
+   *  ~35 MB per page. Only one gesture can be in flight at a time, so it is
+   *  sized on pointerdown and released on pointerup rather than sitting
+   *  allocated on every mounted page. */
   const liveCtx = () => {
     const c = liveRef.current
     if (!c) return null
+    const w = Math.round(page.width * renderScale)
+    const h = Math.round(page.height * renderScale)
+    if (c.width !== w || c.height !== h) {
+      c.width = w
+      c.height = h
+    }
     const ctx = c.getContext('2d')
     if (!ctx) return null
     ctx.setTransform(1, 0, 0, 1, 0, 0)
@@ -253,11 +305,10 @@ export function PageCanvas({ page, active, onFocus }: Props) {
 
   const clearLive = () => {
     const c = liveRef.current
-    const ctx = c?.getContext('2d')
-    if (c && ctx) {
-      ctx.setTransform(1, 0, 0, 1, 0, 0)
-      ctx.clearRect(0, 0, c.width, c.height)
-    }
+    if (!c) return
+    // Setting either dimension to 0 frees the backing store outright.
+    c.width = 0
+    c.height = 0
   }
 
   // -------------------------------------------------------------- gestures
@@ -542,7 +593,6 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       ref={wrapRef}
       className={`page ${active ? 'page-active' : ''}`}
       style={{ width: cssWidth, height: cssHeight }}
-      data-page-id={page.id}
     >
       <canvas
         ref={baseRef}
@@ -553,8 +603,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       <canvas
         ref={liveRef}
         className="live"
-        width={Math.round(page.width * renderScale)}
-        height={Math.round(page.height * renderScale)}
+        width={0}
+        height={0}
         style={{ width: cssWidth, height: cssHeight }}
       />
       <div

@@ -107,6 +107,19 @@ export interface Recording {
   createdAt: number
 }
 
+/** One timestamped chunk of a transcribed lecture recording. Segments share the
+ *  millisecond timeline strokes are stamped against, so what the lecturer said
+ *  and the ink written at that moment line up exactly. */
+export interface TranscriptSegment {
+  id: string
+  noteId: string
+  recordingId: string
+  /** ms from the start of the recording */
+  start: number
+  end: number
+  text: string
+}
+
 export interface Flashcard {
   id: string
   noteId: string

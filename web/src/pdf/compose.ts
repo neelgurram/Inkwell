@@ -131,10 +131,12 @@ export async function composePage(page: Page, scale = 1): Promise<HTMLCanvasElem
     ctx.drawImage(img, item.x, item.y, item.w, item.h)
   }
 
+  // Shapes first, then ink on top — must match PageCanvas's draw order or the
+  // exported PDF will not look like what was on screen.
+  for (const item of items.filter(i => i.kind !== 'image' && i.kind !== 'text')) paintShape(ctx, item)
+
   const strokes = await db.strokes.where('pageId').equals(page.id).sortBy('createdAt')
   for (const s of strokes) drawStroke(ctx, s)
-
-  for (const item of items.filter(i => i.kind !== 'image' && i.kind !== 'text')) paintShape(ctx, item)
 
   for (const item of items.filter(i => i.kind === 'text')) {
     if (!item.text) continue

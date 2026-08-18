@@ -1,6 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   Flashcard, Folder, Note, Notebook, Page, PageItem, Recording, Stroke, SyncOp,
+  TranscriptSegment,
 } from '../types'
 
 export class InkwellDB extends Dexie {
@@ -12,6 +13,7 @@ export class InkwellDB extends Dexie {
   items!: Table<PageItem, string>
   recordings!: Table<Recording, string>
   flashcards!: Table<Flashcard, string>
+  segments!: Table<TranscriptSegment, string>
   syncQueue!: Table<SyncOp, number>
 
   constructor() {
@@ -26,6 +28,9 @@ export class InkwellDB extends Dexie {
       recordings: 'id, noteId, createdAt',
       flashcards: 'id, noteId, due',
       syncQueue: '++id, table, rowId, at',
+    })
+    this.version(2).stores({
+      segments: 'id, noteId, recordingId, start, [noteId+start]',
     })
   }
 }

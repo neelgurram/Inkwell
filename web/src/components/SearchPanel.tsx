@@ -2,9 +2,15 @@ import { useState } from 'react'
 import { keywordSearch, type SearchHit } from '../db/repo'
 import { reindexAll, semanticSearch } from '../ai'
 import { useUI } from '../state/store'
+import { seekBus } from '../audio/recorder'
+
+const fmtTime = (ms: number) => {
+  const total = Math.floor(ms / 1000)
+  return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`
+}
 
 export function SearchPanel() {
-  const { setActiveNote, setPanel } = useUI()
+  const { setActiveNote, setPanel, setPlayhead } = useUI()
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<'keyword' | 'semantic'>('keyword')
   const [hits, setHits] = useState<SearchHit[]>([])
@@ -86,12 +92,18 @@ export function SearchPanel() {
             className="hit"
             onClick={() => {
               setActiveNote(h.note.id)
+              // A transcript hit knows when it was said — land on that moment.
+              if (h.atMs !== undefined) {
+                setPlayhead(h.atMs)
+                setTimeout(() => seekBus.emit(h.atMs!), 300)
+              }
               setPanel('search')
             }}
           >
             <div className="hit-title">
               {h.note.title}
               {h.kind === 'semantic' && <span className="score">{(h.score * 100).toFixed(0)}%</span>}
+              {h.atMs !== undefined && <span className="score">{fmtTime(h.atMs)}</span>}
             </div>
             <div className="hit-meta">{h.notebook?.name ?? 'Notebook'}</div>
             <div className="hit-snippet">{h.snippet || '—'}</div>

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import { addItem, addPage, renameNote, uid } from '../db/repo'
@@ -34,9 +34,59 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const imgInput = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [status, setStatus] = useState<string | null>(null)
+  const [visible, setVisible] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     history.clear()
+    setVisible(new Set())
+  }, [noteId])
+
+  /**
+   * Page virtualization. Every mounted page holds a full-resolution canvas —
+   * roughly 35 MB at renderScale 2 — so mounting a whole imported lecture PDF
+   * allocated gigabytes and Safari killed the tab. Only pages within about half
+   * a screen of the viewport get a canvas; the rest are same-sized skeletons,
+   * which keeps scroll height and scroll position exactly right.
+   */
+  const slots = useRef(new Map<string, HTMLElement>())
+  const observer = useRef<IntersectionObserver | null>(null)
+
+  const registerSlot = useCallback((id: string, el: HTMLElement | null) => {
+    const previous = slots.current.get(id)
+    if (previous && previous !== el) observer.current?.unobserve(previous)
+    if (el) {
+      slots.current.set(id, el)
+      observer.current?.observe(el)
+    } else {
+      slots.current.delete(id)
+    }
+  }, [])
+
+  useEffect(() => {
+    const root = scrollRef.current
+    if (!root) return
+    const io = new IntersectionObserver(
+      entries => {
+        setVisible(prev => {
+          const next = new Set(prev)
+          for (const entry of entries) {
+            const id = (entry.target as HTMLElement).dataset.pageId
+            if (!id) continue
+            if (entry.isIntersecting) next.add(id)
+            else next.delete(id)
+          }
+          return next
+        })
+      },
+      { root, rootMargin: '60% 0px' },
+    )
+    observer.current = io
+    // Slot refs fire before this effect on first mount, so pick them up here.
+    slots.current.forEach(el => io.observe(el))
+    return () => {
+      io.disconnect()
+      observer.current = null
+    }
   }, [noteId])
 
   useEffect(() => {
@@ -101,6 +151,7 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           <button className={panel === 'pages' ? 'on' : ''} onClick={() => setPanel('pages')}>Pages</button>
           <button className={panel === 'search' ? 'on' : ''} onClick={() => setPanel('search')}>Search</button>
           <button className={panel === 'ai' ? 'on' : ''} onClick={() => setPanel('ai')}>AI</button>
+          <button className={panel === 'lecture' ? 'on' : ''} onClick={() => setPanel('lecture')}>Lecture</button>
           <button className={panel === 'flashcards' ? 'on' : ''} onClick={() => setPanel('flashcards')}>Cards</button>
         </div>
       </header>
@@ -111,14 +162,30 @@ export function NoteEditor({ noteId }: { noteId: string }) {
 
       <div className="scroller" ref={scrollRef}>
         <div className="pages" style={{ width: (pages[0]?.width ?? 1240) * zoom }}>
-          {pages.map(page => (
-            <PageCanvas
-              key={page.id}
-              page={page}
-              active={activePageId === page.id}
-              onFocus={() => setActivePage(page.id)}
-            />
-          ))}
+          {pages.map(page => {
+            // Before the observer has reported anything, keep the first two
+            // pages up so the note is never briefly blank on open.
+            const mounted = visible.has(page.id) || (visible.size === 0 && page.index < 2)
+            return (
+              <div
+                key={page.id}
+                className="page-slot"
+                data-page-id={page.id}
+                ref={el => registerSlot(page.id, el)}
+                style={{ width: page.width * zoom, height: page.height * zoom }}
+              >
+                {mounted ? (
+                  <PageCanvas
+                    page={page}
+                    active={activePageId === page.id}
+                    onFocus={() => setActivePage(page.id)}
+                  />
+                ) : (
+                  <div className="page-skeleton">{page.index + 1}</div>
+                )}
+              </div>
+            )
+          })}
         </div>
       </div>
 

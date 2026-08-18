@@ -8,6 +8,7 @@ import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
 import { PagesPanel } from './components/PagesPanel'
+import { LecturePanel } from './components/LecturePanel'
 import { startJarvisBridge } from './jarvis/bridge'
 import { startSync } from './sync/supabase'
 
@@ -68,6 +69,7 @@ export default function App() {
           {panel === 'search' && <SearchPanel />}
           {panel === 'ai' && <AIPanel noteId={activeNoteId} />}
           {panel === 'flashcards' && <FlashcardsPanel noteId={activeNoteId} />}
+          {panel === 'lecture' && <LecturePanel noteId={activeNoteId} />}
           {panel === 'pages' && note && <PagesPanel noteId={activeNoteId} title={note.title} />}
         </div>
       )}

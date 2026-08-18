@@ -30,7 +30,7 @@ interface UIState {
   activePageId: string | null
   zoom: number
   sidebarOpen: boolean
-  panel: 'none' | 'search' | 'ai' | 'flashcards' | 'pages'
+  panel: 'none' | 'search' | 'ai' | 'flashcards' | 'pages' | 'lecture'
 
   /** Playback head, in ms into the note's recording; null when idle. */
   playheadMs: number | null

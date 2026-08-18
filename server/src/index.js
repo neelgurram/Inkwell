@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import express from 'express'
 import cors from 'cors'
 import { run, status } from './router.js'
+import { audioProviderStatus, transcribeAudio } from './providers/audio.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const app = express()
@@ -40,8 +41,28 @@ function parseJson(text, fallback) {
 }
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, providers: status() })
+  res.json({ ok: true, providers: status(), audio: audioProviderStatus() })
 })
+
+/**
+ * Lecture transcription. The body is the raw audio blob rather than base64
+ * JSON — a 90-minute Opus recording is ~20 MB, and base64 would inflate that
+ * by a third for no benefit.
+ */
+app.post(
+  '/api/ai/transcribe-audio',
+  express.raw({ type: () => true, limit: '220mb' }),
+  asyncRoute(async (req, res) => {
+    const buffer = req.body
+    if (!Buffer.isBuffer(buffer) || !buffer.length) {
+      return res.status(400).json({ error: 'raw audio body required' })
+    }
+    const mimeType = String(req.query.mime ?? req.get('content-type') ?? 'audio/webm')
+    const filename = String(req.query.filename ?? 'lecture.webm')
+    const result = await transcribeAudio({ buffer, mimeType, filename })
+    res.json(result)
+  }),
+)
 
 // ------------------------------------------------------------- handwriting
 
