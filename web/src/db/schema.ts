@@ -1,0 +1,33 @@
+import Dexie, { type Table } from 'dexie'
+import type {
+  Flashcard, Folder, Note, Notebook, Page, PageItem, Recording, Stroke, SyncOp,
+} from '../types'
+
+export class InkwellDB extends Dexie {
+  folders!: Table<Folder, string>
+  notebooks!: Table<Notebook, string>
+  notes!: Table<Note, string>
+  pages!: Table<Page, string>
+  strokes!: Table<Stroke, string>
+  items!: Table<PageItem, string>
+  recordings!: Table<Recording, string>
+  flashcards!: Table<Flashcard, string>
+  syncQueue!: Table<SyncOp, number>
+
+  constructor() {
+    super('inkwell')
+    this.version(1).stores({
+      folders: 'id, parentId, name, createdAt',
+      notebooks: 'id, folderId, name, createdAt',
+      notes: 'id, notebookId, title, updatedAt, createdAt, starred',
+      pages: 'id, noteId, [noteId+index], index',
+      strokes: 'id, pageId, noteId, createdAt, audioStart',
+      items: 'id, pageId, noteId, kind, createdAt',
+      recordings: 'id, noteId, createdAt',
+      flashcards: 'id, noteId, due',
+      syncQueue: '++id, table, rowId, at',
+    })
+  }
+}
+
+export const db = new InkwellDB()

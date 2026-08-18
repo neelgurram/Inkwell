@@ -1,0 +1,135 @@
+# Inkwell
+
+A Notability-style handwriting app that runs in the browser, installs to the iPad Home
+Screen as a PWA, and has an AI layer that reads your handwriting back to you.
+
+Built to run at **zero ongoing cost**: open-source ink and PDF engines, local-first
+storage, and an AI backend that falls through free tiers before landing on a fully
+offline fallback.
+
+```
+web/      React + TypeScript PWA — ink engine, PDF, audio, UI
+server/   Node AI proxy — Gemini → Groq → OpenRouter → Ollama → offline
+supabase/ Optional cloud mirror (schema.sql)
+```
+
+## Quick start
+
+```bash
+cd server && npm install && cp .env.example .env && npm start
+```
+
+```bash
+cd web && npm install && npm run dev
+```
+
+Open http://localhost:3001. The app works immediately with **no API keys** — the AI
+backend falls back to an offline extractive summariser and a hashed-ngram embedding, so
+nothing hard-fails. Add a free Gemini key to `server/.env` to turn on real handwriting
+OCR, summaries and semantic search.
+
+## What works
+
+**Ink** — pressure-sensitive strokes via `perfect-freehand`, reading `PointerEvent.pressure`
+so an Apple Pencil gives real line weight. Palm rejection ignores finger input for 1.2 s
+after the stylus touches down, so your hand scrolls instead of drawing. Highlighter,
+whole-stroke eraser, lasso select and move, rectangles, ellipses, lines, arrows, typed
+text boxes, image insert, and 120-step undo/redo.
+
+**Notes** — Folders → Notebooks → Notes → Pages. Rename anything, duplicate notes,
+reorder and delete pages, four paper styles (blank, lined, grid, dots).
+
+**PDF** — import any PDF as annotatable page backgrounds via `pdf.js`, draw on top,
+export the flattened result back out as PDF, or a single page as PNG.
+
+**Audio-synced notes** — the Notability signature. Recording stamps every stroke with its
+offset into the audio. In replay mode, ink that had not been written yet is ghosted, and
+tapping any stroke jumps the recording to the moment you wrote it.
+
+**AI** — transcribe handwriting page by page with a vision model, summarise, auto-tag and
+title, generate flashcards with SM-2-lite scheduling, and ask questions grounded in your
+own notes with citations. Semantic search embeds each note and ranks by cosine similarity.
+
+## Storage model
+
+IndexedDB (Dexie) is the source of truth — the app is fully usable offline and never
+requires an account. Strokes store points as a flat `[x, y, pressure, t, …]` array, which
+keeps a dense page of handwriting to a few hundred KB rather than a few MB of objects.
+
+Supabase sync is **opt-in** and mirrors local data; it is not required. Set
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `web/.env` and run
+`supabase/schema.sql`. Binary data (PDF rasters, audio, images) goes to Storage rather
+than Postgres rows, so the 500 MB free database is spent on text and geometry.
+
+## AI provider chain
+
+`server/src/router.js` tries providers in order and remembers failures — a 429 puts a
+provider on a 10-minute cooldown, other errors 45 seconds.
+
+| Order | Provider | Free tier |
+|---|---|---|
+| 1 | Gemini 2.5 Flash | ~1,500 req/day, no card |
+| 2 | Groq | 14,400 req/day, no card |
+| 3 | OpenRouter | pooled free models |
+| 4 | Ollama | unlimited, fully offline, no key |
+| 5 | built-in fallback | extractive summary + hashed embedding |
+
+Only step 5 is guaranteed present, which is why the app never hard-fails without keys.
+
+## Getting it on your iPad
+
+**During development** — the dev server already binds `0.0.0.0`. Find your machine's LAN
+IP and open `http://<ip>:3001` in Safari on the iPad, with both devices on the same Wi-Fi.
+
+**For daily use** — build and serve it over HTTPS, then in Safari (it must be Safari) tap
+Share → Add to Home Screen. iOS requires HTTPS plus a valid manifest and service worker
+for installability; both are configured. The built app is served by the API process:
+
+```bash
+cd web && npm run build
+cd ../server && npm start
+```
+
+iPad notes: iOS caps PWA offline storage near 50 MB, which is why PDF rasters and audio
+are kept out of the precache. If an update does not appear, force-quit the app and reopen
+it — Safari sometimes holds the old service worker.
+
+## Known limitations
+
+- **Audio recording is untested end-to-end.** The code path is complete (MediaRecorder
+  with a Safari-compatible `audio/mp4` fallback, stroke timestamping, replay seek), but
+  the automated browser here has no microphone, so recording and playback have only been
+  verified by inspection — not by running them. Test this first on real hardware.
+- Handwriting OCR quality depends entirely on the provider. The offline fallback cannot
+  read images at all, so transcription needs a real key or Ollama with a vision model.
+- Supabase sync is push-only so far; it mirrors this device's data but does not yet pull
+  changes made on another device.
+- The offline embedding is a hashed bag-of-ngrams, so with no keys "semantic" search
+  behaves like fuzzy keyword matching rather than true semantic retrieval.
+
+## Jarvis integration
+
+`web/src/jarvis/bridge.ts` is the seam, and it is dormant unless `VITE_JARVIS_URL` is set.
+Jarvis runs a FastAPI host on `:8020` whose modules share one WebSocket event bus carrying
+`{"topic", "data"}` frames; Inkwell joins that bus as another client.
+
+```bash
+# web/.env
+VITE_JARVIS_URL=ws://localhost:8020/ws
+```
+
+Commands Jarvis can send, each replying on `<topic>.result`:
+
+| Topic | Effect |
+|---|---|
+| `inkwell.note.create` | new note in a named notebook, optional starting text |
+| `inkwell.note.append` | drop dictated text onto the open note |
+| `inkwell.note.read` | hand the note's full text to the assistant |
+| `inkwell.search` | keyword or semantic search, returns top hits |
+| `inkwell.note.transcribe` | OCR the note and return the text |
+| `inkwell.note.summarize` | summarise and return |
+| `inkwell.note.open` | bring a note to the foreground |
+
+The handler list is a closed allowlist and every command is local-only — nothing leaves
+the device except replies on the same socket. The Jarvis side is not built yet; this is
+the contract it will speak to.

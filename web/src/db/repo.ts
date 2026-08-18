@@ -1,0 +1,297 @@
+import { db } from './schema'
+import {
+  A4,
+  type Folder,
+  type Note,
+  type Notebook,
+  type Page,
+  type PageBackground,
+  type PageItem,
+  type Stroke,
+} from '../types'
+
+export const uid = () =>
+  globalThis.crypto?.randomUUID?.() ?? `id-${Date.now()}-${Math.random().toString(36).slice(2)}`
+
+const now = () => Date.now()
+
+/** Every mutation drops a row here; the Supabase layer drains it when enabled. */
+async function enqueue(table: string, rowId: string, op: 'upsert' | 'delete' = 'upsert') {
+  try {
+    await db.syncQueue.add({ table, rowId, op, at: now() })
+  } catch {
+    /* sync is best-effort and must never block a local edit */
+  }
+}
+
+// ---------------------------------------------------------------- folders
+
+export async function createFolder(name = 'New Folder', parentId: string | null = null): Promise<Folder> {
+  const folder: Folder = { id: uid(), parentId, name, createdAt: now() }
+  await db.folders.add(folder)
+  await enqueue('folders', folder.id)
+  return folder
+}
+
+export async function renameFolder(id: string, name: string) {
+  await db.folders.update(id, { name })
+  await enqueue('folders', id)
+}
+
+export async function deleteFolder(id: string) {
+  const books = await db.notebooks.where('folderId').equals(id).toArray()
+  for (const b of books) await deleteNotebook(b.id)
+  const kids = await db.folders.where('parentId').equals(id).toArray()
+  for (const k of kids) await deleteFolder(k.id)
+  await db.folders.delete(id)
+  await enqueue('folders', id, 'delete')
+}
+
+// -------------------------------------------------------------- notebooks
+
+const PALETTE = ['#5ea8ff', '#f2994a', '#27ae60', '#eb5757', '#bb6bd9', '#f2c94c', '#56ccf2']
+
+export async function createNotebook(name = 'New Notebook', folderId: string | null = null): Promise<Notebook> {
+  const count = await db.notebooks.count()
+  const nb: Notebook = {
+    id: uid(),
+    folderId,
+    name,
+    color: PALETTE[count % PALETTE.length],
+    createdAt: now(),
+  }
+  await db.notebooks.add(nb)
+  await enqueue('notebooks', nb.id)
+  return nb
+}
+
+export async function renameNotebook(id: string, name: string) {
+  await db.notebooks.update(id, { name })
+  await enqueue('notebooks', id)
+}
+
+export async function setNotebookFolder(id: string, folderId: string | null) {
+  await db.notebooks.update(id, { folderId })
+  await enqueue('notebooks', id)
+}
+
+export async function deleteNotebook(id: string) {
+  const notes = await db.notes.where('notebookId').equals(id).toArray()
+  for (const n of notes) await deleteNote(n.id)
+  await db.notebooks.delete(id)
+  await enqueue('notebooks', id, 'delete')
+}
+
+// ------------------------------------------------------------------ notes
+
+export async function createNote(notebookId: string, title = 'Untitled Note'): Promise<Note> {
+  const note: Note = { id: uid(), notebookId, title, createdAt: now(), updatedAt: now() }
+  await db.notes.add(note)
+  await addPage(note.id, 'blank')
+  await enqueue('notes', note.id)
+  return note
+}
+
+export async function renameNote(id: string, title: string) {
+  await db.notes.update(id, { title, updatedAt: now() })
+  await enqueue('notes', id)
+}
+
+export async function updateNote(id: string, patch: Partial<Note>) {
+  await db.notes.update(id, { ...patch, updatedAt: now() })
+  await enqueue('notes', id)
+}
+
+export async function touchNote(id: string) {
+  await db.notes.update(id, { updatedAt: now() })
+}
+
+export async function moveNote(id: string, notebookId: string) {
+  await db.notes.update(id, { notebookId, updatedAt: now() })
+  await enqueue('notes', id)
+}
+
+export async function deleteNote(id: string) {
+  const pages = await db.pages.where('noteId').equals(id).toArray()
+  await db.strokes.where('noteId').equals(id).delete()
+  await db.items.where('noteId').equals(id).delete()
+  await db.recordings.where('noteId').equals(id).delete()
+  await db.flashcards.where('noteId').equals(id).delete()
+  await db.pages.bulkDelete(pages.map(p => p.id))
+  await db.notes.delete(id)
+  await enqueue('notes', id, 'delete')
+}
+
+export async function duplicateNote(id: string): Promise<Note | null> {
+  const src = await db.notes.get(id)
+  if (!src) return null
+  const copy: Note = { ...src, id: uid(), title: `${src.title} copy`, createdAt: now(), updatedAt: now() }
+  await db.notes.add(copy)
+  const pages = await db.pages.where('noteId').equals(id).sortBy('index')
+  for (const p of pages) {
+    const newPageId = uid()
+    await db.pages.add({ ...p, id: newPageId, noteId: copy.id })
+    const strokes = await db.strokes.where('pageId').equals(p.id).toArray()
+    await db.strokes.bulkAdd(strokes.map(s => ({ ...s, id: uid(), pageId: newPageId, noteId: copy.id })))
+    const items = await db.items.where('pageId').equals(p.id).toArray()
+    await db.items.bulkAdd(items.map(i => ({ ...i, id: uid(), pageId: newPageId, noteId: copy.id })))
+  }
+  await enqueue('notes', copy.id)
+  return copy
+}
+
+// ------------------------------------------------------------------ pages
+
+export async function addPage(
+  noteId: string,
+  background: PageBackground = 'blank',
+  atIndex?: number,
+  pdfBitmap?: Blob,
+  size?: { width: number; height: number },
+): Promise<Page> {
+  const existing = await db.pages.where('noteId').equals(noteId).sortBy('index')
+  const index = atIndex ?? existing.length
+  if (atIndex !== undefined) {
+    for (const p of existing.filter(p => p.index >= atIndex)) {
+      await db.pages.update(p.id, { index: p.index + 1 })
+    }
+  }
+  const page: Page = {
+    id: uid(),
+    noteId,
+    index,
+    width: size?.width ?? A4.width,
+    height: size?.height ?? A4.height,
+    background,
+    pdfBitmap,
+    createdAt: now(),
+  }
+  await db.pages.add(page)
+  await touchNote(noteId)
+  await enqueue('pages', page.id)
+  return page
+}
+
+export async function setPageBackground(id: string, background: PageBackground) {
+  await db.pages.update(id, { background })
+  await enqueue('pages', id)
+}
+
+export async function deletePage(id: string) {
+  const page = await db.pages.get(id)
+  if (!page) return
+  const siblings = await db.pages.where('noteId').equals(page.noteId).sortBy('index')
+  if (siblings.length <= 1) return // a note always keeps at least one page
+  await db.strokes.where('pageId').equals(id).delete()
+  await db.items.where('pageId').equals(id).delete()
+  await db.pages.delete(id)
+  for (const p of siblings.filter(p => p.index > page.index)) {
+    await db.pages.update(p.id, { index: p.index - 1 })
+  }
+  await touchNote(page.noteId)
+  await enqueue('pages', id, 'delete')
+}
+
+export async function movePage(id: string, delta: number) {
+  const page = await db.pages.get(id)
+  if (!page) return
+  const siblings = await db.pages.where('noteId').equals(page.noteId).sortBy('index')
+  const target = page.index + delta
+  if (target < 0 || target >= siblings.length) return
+  const other = siblings[target]
+  await db.pages.update(page.id, { index: target })
+  await db.pages.update(other.id, { index: page.index })
+  await touchNote(page.noteId)
+}
+
+// ---------------------------------------------------------------- content
+
+export async function addStroke(stroke: Stroke) {
+  await db.strokes.add(stroke)
+  await touchNote(stroke.noteId)
+}
+
+export async function deleteStrokes(ids: string[]) {
+  if (!ids.length) return
+  await db.strokes.bulkDelete(ids)
+}
+
+export async function addItem(item: PageItem) {
+  await db.items.add(item)
+  await touchNote(item.noteId)
+}
+
+export async function updateItem(id: string, patch: Partial<PageItem>) {
+  await db.items.update(id, patch)
+}
+
+export async function deleteItem(id: string) {
+  await db.items.delete(id)
+}
+
+// ----------------------------------------------------------------- search
+
+export interface SearchHit {
+  note: Note
+  notebook?: Notebook
+  score: number
+  snippet: string
+  kind: 'keyword' | 'semantic'
+}
+
+/** Literal keyword search across titles, typed text boxes and OCR transcripts. */
+export async function keywordSearch(query: string): Promise<SearchHit[]> {
+  const q = query.trim().toLowerCase()
+  if (!q) return []
+  const notes = await db.notes.toArray()
+  const notebooks = new Map((await db.notebooks.toArray()).map(n => [n.id, n]))
+  const hits: SearchHit[] = []
+  for (const note of notes) {
+    const haystacks: string[] = [
+      note.title,
+      note.transcript ?? '',
+      note.summary ?? '',
+      (note.tags ?? []).join(' '),
+    ]
+    const typed = await db.items.where('noteId').equals(note.id).filter(i => i.kind === 'text').toArray()
+    haystacks.push(typed.map(t => t.text ?? '').join(' '))
+    const blob = haystacks.join('\n')
+    const idx = blob.toLowerCase().indexOf(q)
+    if (idx === -1) continue
+    const titleHit = note.title.toLowerCase().includes(q)
+    hits.push({
+      note,
+      notebook: notebooks.get(note.notebookId),
+      score: titleHit ? 1 : 0.6,
+      snippet: blob.slice(Math.max(0, idx - 60), idx + 120).replace(/\s+/g, ' ').trim(),
+      kind: 'keyword',
+    })
+  }
+  return hits.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt)
+}
+
+// ------------------------------------------------------------------- seed
+
+let seeding: Promise<void> | null = null
+
+/** Idempotent even when React StrictMode runs the mount effect twice — without
+ *  the shared promise both calls read count() === 0 and seed a duplicate. */
+export async function ensureSeed() {
+  seeding ??= (async () => {
+    if (await db.notebooks.count()) return
+    const nb = await createNotebook('Quick Notes')
+    await createNote(nb.id, 'Welcome to Inkwell')
+  })()
+  return seeding
+}
+
+/** Plain-text projection of a note, used for search indexing and AI prompts. */
+export async function noteText(noteId: string): Promise<string> {
+  const note = await db.notes.get(noteId)
+  if (!note) return ''
+  const typed = await db.items.where('noteId').equals(noteId).filter(i => i.kind === 'text').toArray()
+  return [note.title, note.transcript ?? '', typed.map(t => t.text ?? '').join('\n')]
+    .filter(Boolean)
+    .join('\n')
+    .trim()
+}

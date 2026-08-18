@@ -1,0 +1,131 @@
+/** Core domain model. Everything is local-first: these shapes are what lives in
+ *  IndexedDB and what the (optional) Supabase sync layer mirrors row-for-row. */
+
+export type ToolKind =
+  | 'pen'
+  | 'highlighter'
+  | 'eraser'
+  | 'select'
+  | 'text'
+  | 'rect'
+  | 'ellipse'
+  | 'line'
+  | 'arrow'
+  | 'hand'
+
+export type PageBackground = 'blank' | 'lined' | 'grid' | 'dots' | 'pdf'
+
+/** Strokes store points flat — [x, y, pressure, tMs, ...] — which keeps a dense
+ *  page of handwriting to a few hundred KB instead of a few MB of objects. */
+export interface Stroke {
+  id: string
+  pageId: string
+  noteId: string
+  tool: 'pen' | 'highlighter'
+  color: string
+  size: number
+  points: number[]
+  /** [minX, minY, maxX, maxY] in page coordinates, used for hit-testing + erase. */
+  bbox: [number, number, number, number]
+  createdAt: number
+  /** ms into the note's audio recording when this stroke started, if any. */
+  audioStart: number | null
+  audioEnd: number | null
+}
+
+export interface PageItem {
+  id: string
+  pageId: string
+  noteId: string
+  kind: 'text' | 'image' | 'rect' | 'ellipse' | 'line' | 'arrow'
+  x: number
+  y: number
+  w: number
+  h: number
+  /** text items */
+  text?: string
+  fontSize?: number
+  /** image items */
+  blob?: Blob
+  /** shapes + text */
+  color?: string
+  size?: number
+  createdAt: number
+  audioStart: number | null
+}
+
+export interface Page {
+  id: string
+  noteId: string
+  index: number
+  width: number
+  height: number
+  background: PageBackground
+  /** rendered PDF page bitmap when background === 'pdf' */
+  pdfBitmap?: Blob
+  createdAt: number
+}
+
+export interface Note {
+  id: string
+  notebookId: string
+  title: string
+  createdAt: number
+  updatedAt: number
+  /** handwriting transcription, filled in by the AI layer */
+  transcript?: string
+  transcribedAt?: number
+  summary?: string
+  tags?: string[]
+  /** embedding of transcript+typed text for semantic search */
+  embedding?: number[]
+  embeddingModel?: string
+  starred?: boolean
+}
+
+export interface Notebook {
+  id: string
+  folderId: string | null
+  name: string
+  color: string
+  createdAt: number
+}
+
+export interface Folder {
+  id: string
+  parentId: string | null
+  name: string
+  createdAt: number
+}
+
+export interface Recording {
+  id: string
+  noteId: string
+  blob: Blob
+  mimeType: string
+  durationMs: number
+  createdAt: number
+}
+
+export interface Flashcard {
+  id: string
+  noteId: string
+  front: string
+  back: string
+  createdAt: number
+  /** simple SM-2-lite scheduling so the cards are actually usable */
+  due: number
+  interval: number
+  ease: number
+}
+
+/** Outbound queue for the optional Supabase sync layer. */
+export interface SyncOp {
+  id?: number
+  table: string
+  rowId: string
+  op: 'upsert' | 'delete'
+  at: number
+}
+
+export const A4 = { width: 1240, height: 1754 } as const
