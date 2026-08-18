@@ -1,0 +1,44 @@
+/** Small persisted-settings helper. These are device preferences, not note
+ *  data, so they live in localStorage rather than IndexedDB and never sync. */
+
+const KEY = 'inkwell.settings'
+
+export interface Settings {
+  /** How finger touches behave on the page.
+   *  'auto'    — finger draws until a stylus is seen, then it navigates
+   *  'stylus'  — only a stylus draws; finger always scrolls and pinches
+   *  'finger'  — finger draws too (no stylus, or you want it that way) */
+  touchMode: 'auto' | 'stylus' | 'finger'
+  /** Set once a pointerType==='pen' event has ever been seen on this device. */
+  penSeen: boolean
+  /** Transcribe and embed notes in the background when they go idle. */
+  autoIndex: boolean
+}
+
+const DEFAULTS: Settings = { touchMode: 'auto', penSeen: false, autoIndex: true }
+
+export function loadSettings(): Settings {
+  try {
+    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) ?? '{}') }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+export function saveSettings(patch: Partial<Settings>) {
+  const next = { ...loadSettings(), ...patch }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(next))
+  } catch {
+    /* private mode; settings just will not persist */
+  }
+  return next
+}
+
+/** True when a finger touch should put ink on the page. A stylus always draws;
+ *  this only decides what fingers and palms do. */
+export function fingerDraws(s: Settings): boolean {
+  if (s.touchMode === 'finger') return true
+  if (s.touchMode === 'stylus') return false
+  return !s.penSeen
+}

@@ -401,3 +401,21 @@ main {
 .seg-time { color: var(--fg-dim); font-variant-numeric: tabular-nums; font-size: 11.5px; padding-top: 1px; }
 .segment.on .seg-time { color: var(--accent); }
 .seg-ink { color: var(--accent); font-size: 11px; white-space: nowrap; }
+
+/* --------------------------------------------------------- cloud status */
+
+.cloud { display: flex; flex-direction: column; gap: 6px; }
+.cloud-row { display: flex; align-items: center; gap: 6px; }
+.cloud-label { font-size: 11.5px; line-height: 1.35; }
+.cloud-label.dim { color: var(--fg-dim); }
+.cloud-actions { display: flex; gap: 4px; }
+.cloud-actions button { flex: 1; font-size: 11.5px; padding: 4px 6px; }
+.vault { width: 100%; font-size: 11px; font-family: ui-monospace, monospace; }
+.spinner {
+  width: 10px; height: 10px; flex: none;
+  border: 2px solid var(--line);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }

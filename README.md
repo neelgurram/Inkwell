@@ -31,8 +31,11 @@ OCR, summaries and semantic search.
 ## What works
 
 **Ink** — pressure-sensitive strokes via `perfect-freehand`, reading `PointerEvent.pressure`
-so an Apple Pencil gives real line weight. Palm rejection ignores finger input for 1.2 s
-after the stylus touches down, so your hand scrolls instead of drawing. Highlighter,
+so an Apple Pencil gives real line weight. Once the app has seen a stylus, fingers and
+palms never draw — they scroll and pinch — and the stylus always does; a toolbar toggle
+overrides it either way for finger-only devices. A stylus eraser tip erases without
+changing tools. Pinch to zoom and two-finger drag to pan, anchored so the point under
+your fingers stays put; one finger keeps native momentum scrolling. Highlighter,
 whole-stroke eraser, lasso select and move, rectangles, ellipses, lines, arrows, typed
 text boxes, image insert, and 120-step undo/redo.
 
@@ -59,6 +62,12 @@ write.
 title, generate flashcards with SM-2-lite scheduling, and ask questions grounded in your
 own notes with citations. Semantic search embeds each note and ranks by cosine similarity.
 
+**Everything is indexed automatically.** A background worker picks up notes that have
+changed and gone quiet, transcribes the handwriting and refreshes the embedding, so search
+covers all your notes rather than only the ones you remembered to process. If OCR is
+unavailable the embedding still runs, so a note never silently drops out of search — the
+sidebar says plainly when handwriting could not be read.
+
 ## Storage model
 
 IndexedDB (Dexie) is the source of truth — the app is fully usable offline and never
@@ -69,6 +78,14 @@ Supabase sync is **opt-in** and mirrors local data; it is not required. Set
 `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in `web/.env` and run
 `supabase/schema.sql`. Binary data (PDF rasters, audio, images) goes to Storage rather
 than Postgres rows, so the 500 MB free database is spent on text and geometry.
+
+Sync runs both ways. Changes upload in the background, and the app pulls on startup so a
+reinstalled browser or a second device fills itself back in. Rows are owned by a **vault
+id** rather than a per-device id — copy it from the sidebar on one device, paste it under
+"Link device" on another, and both see the same notes. Conflicts resolve last-write-wins
+on notes; pages, ink, and recordings are only ever added, never removed by a pull, so a
+stale device can never delete work off another one. The cost of that choice: deletions do
+not propagate between devices.
 
 ## AI provider chain
 
@@ -118,6 +135,12 @@ instead of 83 MB. Committing a stroke repaints only the new ink rather than the 
 page, so commit-to-pixels stays around 20-30 ms with 400+ strokes on a page instead of
 growing with every stroke written.
 
+Which pages are mounted is computed arithmetically from the scroll position rather than
+with an IntersectionObserver, because IO, scroll events and `requestAnimationFrame` all
+run only during a rendering opportunity — in a backgrounded tab they never fire and pages
+would sit blank. The geometry is unit-tested (`npm test` in `web/`), including that
+scrolling a 50-page document never mounts more than four pages.
+
 ## Known limitations
 
 - **Audio recording is untested end-to-end.** The code path is complete (MediaRecorder
@@ -133,8 +156,10 @@ growing with every stroke written.
   rather than silently truncating.
 - Handwriting OCR quality depends entirely on the provider. The offline fallback cannot
   read images at all, so transcription needs a real key or Ollama with a vision model.
-- Supabase sync is push-only so far; it mirrors this device's data but does not yet pull
-  changes made on another device.
+- Sync does not propagate deletions, by design (see Storage model). A note deleted on the
+  iPad still exists on the laptop until deleted there too.
+- Sync has been exercised against the local schema but not against a live Supabase
+  project, since that needs a real account.
 - The offline embedding is a hashed bag-of-ngrams, so with no keys "semantic" search
   behaves like fuzzy keyword matching rather than true semantic retrieval.
 

@@ -20,6 +20,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
   const {
     tool, setTool, penColor, setPenColor, penSize, setPenSize,
     highlightColor, setHighlightColor, eraserSize, setEraserSize, zoom, setZoom,
+    fingerDraws, setTouchMode,
   } = useUI()
   const [, force] = useState(0)
 
@@ -119,6 +120,18 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
         <span onClick={() => setZoom(1)} title="Reset zoom">{Math.round(zoom * 100)}%</span>
         <button onClick={() => setZoom(zoom + 0.15)} title="Zoom in">+</button>
       </div>
+
+      <button
+        className={`tool ${fingerDraws ? '' : 'on'}`}
+        title={
+          fingerDraws
+            ? 'Finger draws. Tap to switch to stylus-only, so your palm and fingers scroll instead.'
+            : 'Stylus only — fingers scroll and pinch, palm is ignored. Tap to let your finger draw.'
+        }
+        onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
+      >
+        {fingerDraws ? '👆' : '✍️'}
+      </button>
     </div>
   )
 }

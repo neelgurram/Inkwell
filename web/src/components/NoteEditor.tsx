@@ -4,6 +4,8 @@ import { db } from '../db/schema'
 import { addItem, addPage, renameNote, uid } from '../db/repo'
 import { history } from '../ink/history'
 import { PageCanvas } from '../ink/PageCanvas'
+import { usePinchZoom } from '../ink/usePinchZoom'
+import { visiblePageIds } from '../ink/virtualize'
 import { exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
 import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
@@ -32,9 +34,11 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const pages = useLiveQuery(() => db.pages.where('noteId').equals(noteId).sortBy('index'), [noteId]) ?? []
   const pdfInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
-  const scrollRef = useRef<HTMLDivElement>(null)
+  const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [visible, setVisible] = useState<Set<string>>(new Set())
+
+  usePinchZoom(scrollEl)
 
   useEffect(() => {
     history.clear()
@@ -47,47 +51,35 @@ export function NoteEditor({ noteId }: { noteId: string }) {
    * allocated gigabytes and Safari killed the tab. Only pages within about half
    * a screen of the viewport get a canvas; the rest are same-sized skeletons,
    * which keeps scroll height and scroll position exactly right.
+   *
+   * This is computed arithmetically from scrollTop rather than with an
+   * IntersectionObserver. Page geometry is known exactly, and IO only runs
+   * during a rendering opportunity — so in a backgrounded or non-compositing
+   * tab it never fires and pages would stay blank. Plain maths always answers.
    */
-  const slots = useRef(new Map<string, HTMLElement>())
-  const observer = useRef<IntersectionObserver | null>(null)
-
-  const registerSlot = useCallback((id: string, el: HTMLElement | null) => {
-    const previous = slots.current.get(id)
-    if (previous && previous !== el) observer.current?.unobserve(previous)
-    if (el) {
-      slots.current.set(id, el)
-      observer.current?.observe(el)
-    } else {
-      slots.current.delete(id)
-    }
-  }, [])
+  const recomputeVisible = useCallback(() => {
+    if (!scrollEl || !pages.length) return
+    const ids = visiblePageIds(pages, zoom, scrollEl.scrollTop, scrollEl.clientHeight)
+    setVisible(prev => {
+      if (prev.size === ids.length && ids.every(id => prev.has(id))) return prev
+      return new Set(ids)
+    })
+  }, [scrollEl, pages, zoom])
 
   useEffect(() => {
-    const root = scrollRef.current
-    if (!root) return
-    const io = new IntersectionObserver(
-      entries => {
-        setVisible(prev => {
-          const next = new Set(prev)
-          for (const entry of entries) {
-            const id = (entry.target as HTMLElement).dataset.pageId
-            if (!id) continue
-            if (entry.isIntersecting) next.add(id)
-            else next.delete(id)
-          }
-          return next
-        })
-      },
-      { root, rootMargin: '60% 0px' },
-    )
-    observer.current = io
-    // Slot refs fire before this effect on first mount, so pick them up here.
-    slots.current.forEach(el => io.observe(el))
+    recomputeVisible()
+    if (!scrollEl) return
+    scrollEl.addEventListener('scroll', recomputeVisible, { passive: true })
+    window.addEventListener('resize', recomputeVisible)
+    // A tab that was backgrounded fires no scroll events while hidden, so
+    // recompute once it comes back rather than trusting the stale set.
+    document.addEventListener('visibilitychange', recomputeVisible)
     return () => {
-      io.disconnect()
-      observer.current = null
+      scrollEl.removeEventListener('scroll', recomputeVisible)
+      window.removeEventListener('resize', recomputeVisible)
+      document.removeEventListener('visibilitychange', recomputeVisible)
     }
-  }, [noteId])
+  }, [scrollEl, recomputeVisible])
 
   useEffect(() => {
     if (!activePageId && pages.length) setActivePage(pages[0].id)
@@ -160,18 +152,15 @@ export function NoteEditor({ noteId }: { noteId: string }) {
 
       {status && <div className="status">{status}</div>}
 
-      <div className="scroller" ref={scrollRef}>
+      <div className="scroller" ref={setScrollEl}>
         <div className="pages" style={{ width: (pages[0]?.width ?? 1240) * zoom }}>
           {pages.map(page => {
-            // Before the observer has reported anything, keep the first two
-            // pages up so the note is never briefly blank on open.
-            const mounted = visible.has(page.id) || (visible.size === 0 && page.index < 2)
+            const mounted = visible.has(page.id)
             return (
               <div
                 key={page.id}
                 className="page-slot"
                 data-page-id={page.id}
-                ref={el => registerSlot(page.id, el)}
                 style={{ width: page.width * zoom, height: page.height * zoom }}
               >
                 {mounted ? (

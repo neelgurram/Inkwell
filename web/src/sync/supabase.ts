@@ -17,16 +17,34 @@ const BUCKET = (import.meta.env.VITE_SUPABASE_BUCKET as string | undefined) ?? '
 
 export const syncEnabled = Boolean(URL_BASE && ANON)
 
-/** Stable per-browser id so multiple devices can share one anon project. */
-function deviceId() {
-  const key = 'inkwell.device'
-  let id = localStorage.getItem(key)
+/**
+ * The vault id owns the rows in Supabase. It is deliberately NOT per-device:
+ * restoring onto a new iPad or laptop means entering the same vault id there,
+ * which is what makes "my notes came back" possible at all. A per-browser id
+ * would scope every device to its own island and no restore could ever work.
+ *
+ * Treat it like a password — anyone with it and the anon key can read the vault.
+ */
+const VAULT_KEY = 'inkwell.vault'
+
+export function vaultId(): string {
+  let id = localStorage.getItem(VAULT_KEY)
   if (!id) {
     id = crypto.randomUUID()
-    localStorage.setItem(key, id)
+    localStorage.setItem(VAULT_KEY, id)
   }
   return id
 }
+
+/** Point this device at an existing vault, then pull to restore from it. */
+export function setVaultId(id: string) {
+  const trimmed = id.trim()
+  if (!trimmed) throw new Error('Vault id cannot be empty')
+  localStorage.setItem(VAULT_KEY, trimmed)
+  localStorage.removeItem('inkwell.lastPull')
+}
+
+const deviceId = vaultId
 
 const headers = () => ({
   apikey: ANON!,
@@ -192,8 +210,144 @@ export function startSync() {
   const onOnline = () => void drainQueue()
   window.addEventListener('online', onOnline)
   void drainQueue()
+  // Restore anything this device is missing (a reinstall, a cleared browser,
+  // or edits made on another device) without waiting to be asked.
+  void pullAll().catch(err => console.warn('[inkwell] initial pull skipped:', err?.message ?? err))
   return () => {
     window.clearInterval(id)
     window.removeEventListener('online', onOnline)
   }
 }
+
+// ---------------------------------------------------------------- pulling
+
+/**
+ * Pull remote rows back into IndexedDB.
+ *
+ * Deliberately conservative: notes resolve by last-write-wins on updated_at,
+ * and child rows (pages, strokes, items, recordings) are only ever added, never
+ * deleted. A remote row missing locally means "restore it"; a local row missing
+ * remotely means "this device has not pushed yet" — treating that as a delete
+ * would let one stale device wipe work off another. Deletions therefore do not
+ * propagate, which is the safe direction to be wrong in for a notes app.
+ */
+
+async function select<T>(table: string, query = ''): Promise<T[]> {
+  const res = await fetch(`${URL_BASE}/rest/v1/${table}?select=*${query}`, { headers: headers() })
+  if (!res.ok) throw new Error(`${table} select ${res.status}: ${(await res.text()).slice(0, 200)}`)
+  return res.json() as Promise<T[]>
+}
+
+async function getBlob(path: string | null): Promise<Blob | undefined> {
+  if (!path) return undefined
+  const res = await fetch(`${URL_BASE}/storage/v1/object/${BUCKET}/${path}`, {
+    headers: { apikey: ANON!, authorization: `Bearer ${ANON!}` },
+  })
+  if (!res.ok) return undefined
+  return res.blob()
+}
+
+const ms = (iso: string | null | undefined) => (iso ? new Date(iso).getTime() : Date.now())
+
+export interface PullReport {
+  notebooks: number
+  notes: number
+  pages: number
+  strokes: number
+  items: number
+  recordings: number
+}
+
+export async function pullAll(onProgress?: (step: string) => void): Promise<PullReport> {
+  if (!syncEnabled) throw new Error('Cloud sync is not configured on this device.')
+  const owner = deviceId()
+  const scope = `&owner=eq.${encodeURIComponent(owner)}`
+  const report: PullReport = { notebooks: 0, notes: 0, pages: 0, strokes: 0, items: 0, recordings: 0 }
+
+  onProgress?.('folders and notebooks')
+  for (const row of await select<any>('folders', scope)) {
+    if (!(await db.folders.get(row.id))) {
+      await db.folders.add({ id: row.id, parentId: row.parent_id, name: row.name, createdAt: ms(row.created_at) })
+    }
+  }
+  for (const row of await select<any>('notebooks', scope)) {
+    if (!(await db.notebooks.get(row.id))) {
+      await db.notebooks.add({
+        id: row.id, folderId: row.folder_id, name: row.name,
+        color: row.color ?? '#5ea8ff', createdAt: ms(row.created_at),
+      })
+      report.notebooks++
+    }
+  }
+
+  onProgress?.('notes')
+  for (const row of await select<any>('notes', scope)) {
+    const local = await db.notes.get(row.id)
+    const remoteAt = ms(row.updated_at)
+    if (local && local.updatedAt >= remoteAt) continue
+    const next = {
+      id: row.id, notebookId: row.notebook_id, title: row.title,
+      createdAt: ms(row.created_at), updatedAt: remoteAt,
+      transcript: row.transcript ?? undefined, summary: row.summary ?? undefined,
+      tags: row.tags ?? undefined, embedding: row.embedding ?? undefined,
+    }
+    if (local) await db.notes.update(row.id, next)
+    else await db.notes.add(next)
+    report.notes++
+  }
+
+  onProgress?.('pages')
+  for (const row of await select<any>('pages', scope)) {
+    if (await db.pages.get(row.id)) continue
+    await db.pages.add({
+      id: row.id, noteId: row.note_id, index: row.index,
+      width: row.width, height: row.height, background: row.background,
+      pdfBitmap: await getBlob(row.bitmap_path), createdAt: ms(row.created_at),
+    })
+    report.pages++
+  }
+
+  onProgress?.('ink')
+  const remoteStrokes = await select<any>('strokes', scope)
+  const haveStroke = new Set((await db.strokes.toArray()).map(s => s.id))
+  const newStrokes = remoteStrokes
+    .filter(r => !haveStroke.has(r.id))
+    .map(r => ({
+      id: r.id, pageId: r.page_id, noteId: r.note_id, tool: r.tool, color: r.color,
+      size: r.size, points: r.points, bbox: r.bbox,
+      createdAt: ms(r.created_at), audioStart: r.audio_start, audioEnd: r.audio_end,
+    }))
+  if (newStrokes.length) await db.strokes.bulkAdd(newStrokes)
+  report.strokes = newStrokes.length
+
+  onProgress?.('text, shapes and images')
+  for (const row of await select<any>('items', scope)) {
+    if (await db.items.get(row.id)) continue
+    await db.items.add({
+      id: row.id, pageId: row.page_id, noteId: row.note_id, kind: row.kind,
+      x: row.x, y: row.y, w: row.w, h: row.h, text: row.text ?? undefined,
+      fontSize: row.font_size ?? undefined, color: row.color ?? undefined,
+      size: row.size ?? undefined, blob: await getBlob(row.blob_path),
+      createdAt: ms(row.created_at), audioStart: row.audio_start,
+    })
+    report.items++
+  }
+
+  onProgress?.('recordings')
+  for (const row of await select<any>('recordings', scope)) {
+    if (await db.recordings.get(row.id)) continue
+    const blob = await getBlob(row.blob_path)
+    if (!blob) continue
+    await db.recordings.add({
+      id: row.id, noteId: row.note_id, blob, mimeType: row.mime_type,
+      durationMs: row.duration_ms, createdAt: ms(row.created_at),
+    })
+    report.recordings++
+  }
+
+  localStorage.setItem('inkwell.lastPull', String(Date.now()))
+  return report
+}
+
+export const lastPullAt = () => Number(localStorage.getItem('inkwell.lastPull') ?? 0)
+export const pendingOps = () => db.syncQueue.count()

@@ -134,13 +134,13 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const liveRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ kind: 'none' })
-  const lastPenAt = useRef(0)
   const eraseBuffer = useRef<Stroke[]>([])
   const moveOrigin = useRef<{ strokes: Stroke[]; items: PageItem[] } | null>(null)
 
   const {
     tool, penColor, penSize, highlightColor, highlightSize, eraserSize, zoom,
     playheadMs, selection, setSelection, clearSelection, setTool,
+    fingerDraws, markPenSeen,
   } = useUI()
 
   // sortBy('createdAt'), not toArray(): Dexie returns rows in primary-key order,
@@ -317,7 +317,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const inkSize = tool === 'highlighter' ? highlightSize : penSize
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if (e.pointerType === 'pen') lastPenAt.current = Date.now()
+    if (e.pointerType === 'pen') markPenSeen()
     if (e.pointerType === 'mouse' && e.button !== 0) return
     const { x, y } = toPage(e)
 
@@ -330,11 +330,16 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       }
     }
 
-    // Palm rejection: once a stylus has touched the page, ignore fingers for
-    // drawing for a moment — they scroll and pinch instead.
-    const penRecent = Date.now() - lastPenAt.current < 1200
-    const fingerAfterPen = e.pointerType === 'touch' && penRecent
-    if (fingerAfterPen || tool === 'hand') return
+    // Palm rejection. The old version suppressed touch for 1.2 s *after* the
+    // stylus landed, which meant a palm resting on the page first still drew,
+    // and a finger could never scroll. Now it is deterministic: once this
+    // device has seen a stylus, fingers and palms never draw — they scroll and
+    // pinch instead — and the stylus always does.
+    if (e.pointerType === 'touch' && !fingerDraws) return
+    if (tool === 'hand') return
+
+    // Stylus eraser tip / barrel button: erase without changing tools.
+    const eraserTip = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)
 
     onFocus()
     try {
@@ -344,7 +349,11 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       /* capture is an optimisation, not a requirement */
     }
 
-    if (tool === 'pen' || tool === 'highlighter') {
+    if (eraserTip) {
+      gesture.current = { kind: 'erase', ids: new Set(), itemIds: new Set() }
+      eraseBuffer.current = []
+      handleErase(x, y)
+    } else if (tool === 'pen' || tool === 'highlighter') {
       const isPen = e.pointerType === 'pen'
       gesture.current = {
         kind: 'draw',
@@ -415,7 +424,6 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
-    if (e.pointerType === 'pen') lastPenAt.current = Date.now()
     const g = gesture.current
     if (g.kind === 'none') return
     const { x, y } = toPage(e)
@@ -609,7 +617,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       />
       <div
         className="hit"
-        style={{ touchAction: tool === 'hand' ? 'auto' : 'none' }}
+        style={{ touchAction: fingerDraws && tool !== 'hand' ? 'none' : 'pan-x pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

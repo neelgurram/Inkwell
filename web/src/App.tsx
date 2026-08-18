@@ -11,6 +11,7 @@ import { PagesPanel } from './components/PagesPanel'
 import { LecturePanel } from './components/LecturePanel'
 import { startJarvisBridge } from './jarvis/bridge'
 import { startSync } from './sync/supabase'
+import { startIndexer } from './ai/indexer'
 
 export default function App() {
   const { activeNoteId, setActiveNote, sidebarOpen, toggleSidebar, panel } = useUI()
@@ -27,9 +28,11 @@ export default function App() {
     })()
     const stopJarvis = startJarvisBridge()
     const stopSync = startSync()
+    const stopIndexer = startIndexer()
     return () => {
       stopJarvis()
       stopSync()
+      stopIndexer()
     }
   }, [setActiveNote])
 

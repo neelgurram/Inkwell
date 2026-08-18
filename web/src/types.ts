@@ -80,6 +80,10 @@ export interface Note {
   /** embedding of transcript+typed text for semantic search */
   embedding?: number[]
   embeddingModel?: string
+  /** When the background indexer last transcribed+embedded this note. Written
+   *  WITHOUT touching updatedAt, so `updatedAt > indexedAt` stays a reliable
+   *  "content changed since indexing" test instead of retriggering forever. */
+  indexedAt?: number
   starred?: boolean
 }
 

@@ -6,6 +6,7 @@ import {
   duplicateNote, renameFolder, renameNote, renameNotebook, setNotebookFolder,
 } from '../db/repo'
 import { useUI } from '../state/store'
+import { CloudStatus } from './CloudStatus'
 
 function timeAgo(ts: number) {
   const s = Math.floor((Date.now() - ts) / 1000)
@@ -158,6 +159,10 @@ export function Sidebar() {
         })}
 
         {loose.map(nb => <NotebookRow key={nb.id} nbId={nb.id} />)}
+      </div>
+
+      <div className="sidebar-foot">
+        <CloudStatus />
       </div>
 
       {folders.length > 0 && notebooks.length > 0 && (

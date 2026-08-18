@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { fingerDraws, loadSettings, saveSettings, type Settings } from './settings'
 import type { ToolKind } from '../types'
 
 export const INK_COLORS = [
@@ -39,6 +40,13 @@ interface UIState {
 
   selection: { strokeIds: string[]; itemIds: string[] }
 
+  settings: Settings
+  /** Whether a finger touch currently puts ink on the page. */
+  fingerDraws: boolean
+  setTouchMode: (m: Settings['touchMode']) => void
+  markPenSeen: () => void
+  setAutoIndex: (v: boolean) => void
+
   setTool: (t: ToolKind) => void
   setPenColor: (c: string) => void
   setPenSize: (n: number) => void
@@ -76,6 +84,27 @@ export const useUI = create<UIState>(set => ({
   isPlaying: false,
 
   selection: { strokeIds: [], itemIds: [] },
+
+  settings: loadSettings(),
+  fingerDraws: fingerDraws(loadSettings()),
+
+  setTouchMode: touchMode =>
+    set(() => {
+      const settings = saveSettings({ touchMode })
+      return { settings, fingerDraws: fingerDraws(settings) }
+    }),
+
+  // Called the first time a real stylus touches the screen. From then on the
+  // 'auto' mode stops letting fingers draw, because a palm resting on the page
+  // is far more likely than a deliberate finger stroke.
+  markPenSeen: () =>
+    set(state => {
+      if (state.settings.penSeen) return state
+      const settings = saveSettings({ penSeen: true })
+      return { settings, fingerDraws: fingerDraws(settings) }
+    }),
+
+  setAutoIndex: autoIndex => set(() => ({ settings: saveSettings({ autoIndex }) })),
 
   setTool: tool => set({ tool, selection: { strokeIds: [], itemIds: [] } }),
   setPenColor: penColor => set({ penColor }),
