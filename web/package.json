@@ -8,12 +8,12 @@
     "build": "tsc -b --noEmit false && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "node test/virtualize.test.mjs"
+    "test": "node test/virtualize.test.mjs && node test/jspdf-api.test.mjs"
   },
   "dependencies": {
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^4.4.0",
-    "jspdf": "^2.5.2",
+    "jspdf": "^4.2.1",
     "pdfjs-dist": "^4.8.69",
     "perfect-freehand": "^1.2.2",
     "react": "^18.3.1",
