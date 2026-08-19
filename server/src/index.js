@@ -14,6 +14,24 @@ app.use(cors())
 // Page snapshots for OCR arrive as base64 data URLs, so the body can be large.
 app.use(express.json({ limit: '32mb' }))
 
+/**
+ * Shared-secret gate. Once this is deployed it is a public URL, and an open AI
+ * proxy gets found and drained by bots scanning for exactly that — which would
+ * burn the free quota this whole app depends on.
+ *
+ * Be clear about what this is worth: the token ships inside the client bundle,
+ * so anyone who opens devtools can read it. It stops automated abuse, not a
+ * determined person. Real protection would need per-user auth.
+ * Unset locally, so development needs no token.
+ */
+const TOKEN = process.env.INKWELL_TOKEN?.trim()
+app.use('/api', (req, res, next) => {
+  if (!TOKEN || req.path === '/health') return next()
+  const sent = req.get('x-inkwell-token') || req.query.token
+  if (sent === TOKEN) return next()
+  res.status(401).json({ error: 'unauthorized' })
+})
+
 const asyncRoute = fn => (req, res) => {
   Promise.resolve(fn(req, res)).catch(err => {
     console.error(`[inkwell] ${req.method} ${req.path}:`, err.message)
@@ -223,10 +241,16 @@ if (fs.existsSync(dist)) {
   app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, 'index.html')))
 }
 
-const port = Number(process.env.PORT ?? 8787)
-app.listen(port, '0.0.0.0', () => {
-  const live = status().filter(p => p.available).map(p => p.name)
-  console.log(`[inkwell] api on http://0.0.0.0:${port}`)
-  console.log(`[inkwell] providers: ${live.join(' -> ')}`)
-  if (fs.existsSync(dist)) console.log('[inkwell] serving built web app from web/dist')
-})
+// On Vercel the platform owns the socket and imports `app` as the handler;
+// listening there would hang the build. Only bind a port when run directly.
+if (!process.env.VERCEL) {
+  const port = Number(process.env.PORT ?? 8787)
+  app.listen(port, '0.0.0.0', () => {
+    const live = status().filter(p => p.available).map(p => p.name)
+    console.log(`[inkwell] api on http://0.0.0.0:${port}`)
+    console.log(`[inkwell] providers: ${live.join(' -> ')}`)
+    if (fs.existsSync(dist)) console.log('[inkwell] serving built web app from web/dist')
+  })
+}
+
+export default app

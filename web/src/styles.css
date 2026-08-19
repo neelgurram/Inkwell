@@ -419,3 +419,4 @@ main {
   animation: spin .8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.cloud-label.warn { color: #ffb703; }

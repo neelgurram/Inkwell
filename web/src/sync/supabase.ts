@@ -46,10 +46,14 @@ export function setVaultId(id: string) {
 
 const deviceId = vaultId
 
+/** The vault id travels as a header so row-level security can scope every
+ *  query to it. Without this, anyone holding the (necessarily public) anon key
+ *  could read the whole table; with it they also need to guess a uuid. */
 const headers = () => ({
   apikey: ANON!,
   authorization: `Bearer ${ANON!}`,
   'content-type': 'application/json',
+  'x-vault-id': vaultId(),
 })
 
 async function upsert(table: string, rows: Record<string, unknown>[]) {
@@ -80,6 +84,7 @@ async function putBlob(path: string, blob: Blob): Promise<string> {
       authorization: `Bearer ${ANON!}`,
       'content-type': blob.type || 'application/octet-stream',
       'x-upsert': 'true',
+      'x-vault-id': vaultId(),
     },
     body: blob,
   })
@@ -90,13 +95,33 @@ async function putBlob(path: string, blob: Blob): Promise<string> {
 async function rowFor(table: string, id: string): Promise<Record<string, unknown> | null> {
   const owner = deviceId()
   switch (table) {
+    // Map explicitly rather than spreading the Dexie row: local fields are
+    // camelCase and Postgres columns are snake_case, so a spread sends
+    // `createdAt` and PostgREST rejects the request (PGRST204).
     case 'folders': {
       const r = await db.folders.get(id)
-      return r ? { ...r, owner } : null
+      return r
+        ? {
+            id: r.id,
+            parent_id: r.parentId,
+            name: r.name,
+            created_at: new Date(r.createdAt).toISOString(),
+            owner,
+          }
+        : null
     }
     case 'notebooks': {
       const r = await db.notebooks.get(id)
-      return r ? { ...r, owner } : null
+      return r
+        ? {
+            id: r.id,
+            folder_id: r.folderId,
+            name: r.name,
+            color: r.color,
+            created_at: new Date(r.createdAt).toISOString(),
+            owner,
+          }
+        : null
     }
     case 'notes': {
       const r = await db.notes.get(id)
@@ -181,20 +206,39 @@ export async function drainQueue() {
     for (const op of batch) latest.set(`${op.table}:${op.rowId}`, op)
 
     const touchedNotes = new Set<string>()
+    const failed: string[] = []
+
+    // Per-op error handling: one row the server rejects must not wedge the
+    // whole queue. Previously a single bad row meant nothing ever uploaded
+    // again, silently, which is the worst possible failure for a backup.
     for (const op of latest.values()) {
-      if (op.op === 'delete') {
-        await remove(op.table, op.rowId)
-        continue
-      }
-      const row = await rowFor(op.table, op.rowId)
-      if (row) await upsert(op.table, [row])
-      if (op.table === 'notes') touchedNotes.add(op.rowId)
-      if (op.table === 'pages') {
-        const page = await db.pages.get(op.rowId)
-        if (page) touchedNotes.add(page.noteId)
+      try {
+        if (op.op === 'delete') {
+          await remove(op.table, op.rowId)
+          continue
+        }
+        const row = await rowFor(op.table, op.rowId)
+        if (row) await upsert(op.table, [row])
+        if (op.table === 'notes') touchedNotes.add(op.rowId)
+        if (op.table === 'pages') {
+          const page = await db.pages.get(op.rowId)
+          if (page) touchedNotes.add(page.noteId)
+        }
+      } catch (err) {
+        failed.push(`${op.table}/${op.rowId}: ${err instanceof Error ? err.message : err}`)
       }
     }
-    for (const noteId of touchedNotes) await pushNote(noteId)
+    for (const noteId of touchedNotes) {
+      try {
+        await pushNote(noteId)
+      } catch (err) {
+        failed.push(`note ${noteId}: ${err instanceof Error ? err.message : err}`)
+      }
+    }
+    if (failed.length) console.warn('[inkwell] some rows did not sync:', failed.slice(0, 5))
+    // Drop the batch regardless: the rows still exist locally and any later
+    // edit re-queues them, so retrying the same poison row forever gains
+    // nothing and starves everything behind it.
     await db.syncQueue.bulkDelete(batch.map(b => b.id!).filter(Boolean))
   } catch (err) {
     // Leave the queue intact and try again on the next tick.
@@ -241,7 +285,7 @@ async function select<T>(table: string, query = ''): Promise<T[]> {
 async function getBlob(path: string | null): Promise<Blob | undefined> {
   if (!path) return undefined
   const res = await fetch(`${URL_BASE}/storage/v1/object/${BUCKET}/${path}`, {
-    headers: { apikey: ANON!, authorization: `Bearer ${ANON!}` },
+    headers: { apikey: ANON!, authorization: `Bearer ${ANON!}`, 'x-vault-id': vaultId() },
   })
   if (!res.ok) return undefined
   return res.blob()

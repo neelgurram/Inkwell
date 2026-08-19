@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { drainQueue, pendingOps, pullAll, setVaultId, syncEnabled, vaultId } from '../sync/supabase'
 import { onIndexerState, type IndexerState } from '../ai/indexer'
+import { downloadBackup, importBackup, requestPersistence, type StorageState } from '../db/backup'
 
 /** Library-level status: what the background indexer is doing, and the state of
  *  cloud backup — including the vault id, which is the only thing that makes a
@@ -11,8 +12,15 @@ export function CloudStatus() {
   const [busy, setBusy] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [showVault, setShowVault] = useState(false)
+  const [storage, setStorage] = useState<StorageState | null>(null)
+  const restoreInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => onIndexerState(setIndexer), [])
+
+  // Ask the browser to stop treating these notes as disposable cache.
+  useEffect(() => {
+    void requestPersistence().then(setStorage)
+  }, [])
 
   useEffect(() => {
     if (!syncEnabled) return
@@ -55,8 +63,64 @@ export function CloudStatus() {
     }
   }
 
+  const mb = (n?: number) => (n === undefined ? null : `${(n / 1048576).toFixed(0)} MB`)
+
   return (
     <div className="cloud">
+      <div className="cloud-row">
+        <span className={`cloud-label ${storage?.persisted ? 'dim' : 'warn'}`}>
+          {storage === null
+            ? 'Checking storage…'
+            : storage.persisted
+              ? `Storage protected${storage.usage ? ` · ${mb(storage.usage)} used` : ''}`
+              : 'Storage is evictable — add to Home Screen and keep a backup'}
+        </span>
+      </div>
+
+      <div className="cloud-actions">
+        <button
+          disabled={!!busy}
+          onClick={async () => {
+            setBusy('Backing up…')
+            setMessage(null)
+            try {
+              const bytes = await downloadBackup(step => setBusy(`Backing up ${step}…`))
+              setMessage(`Backup saved (${(bytes / 1048576).toFixed(1)} MB).`)
+            } catch (e) {
+              setMessage(e instanceof Error ? e.message : String(e))
+            } finally {
+              setBusy(null)
+            }
+          }}
+        >
+          Back up to file
+        </button>
+        <button disabled={!!busy} onClick={() => restoreInput.current?.click()}>
+          Restore file
+        </button>
+      </div>
+      <input
+        ref={restoreInput}
+        type="file"
+        accept="application/json"
+        hidden
+        onChange={async e => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          setBusy('Restoring…')
+          setMessage(null)
+          try {
+            const r = await importBackup(f)
+            setMessage(`Restored ${r.notes} note(s), ${r.pages} page(s), ${r.strokes} stroke(s).`)
+          } catch (err) {
+            setMessage(err instanceof Error ? err.message : String(err))
+          } finally {
+            setBusy(null)
+          }
+        }}
+      />
+
       <div className="cloud-row">
         <span className="cloud-label">
           {indexer.status === 'working'

@@ -111,9 +111,18 @@ language sql stable as $$
   limit match_count;
 $$;
 
--- Row level security: each browser owns its rows via the device id it sends.
--- This is a single-user setup. Add Supabase Auth and swap `owner` for
--- auth.uid() before letting anyone else near the project.
+-- Row level security.
+--
+-- The anon key is necessarily public: it ships inside the client bundle. So a
+-- policy of `using (true)` would let anyone who reads that bundle dump every
+-- note in the project. Instead every policy is scoped to the vault id that the
+-- client sends as an x-vault-id header, which PostgREST exposes through
+-- request.headers. Holding the anon key is then not enough — you also have to
+-- know the vault uuid, which never leaves the device except when the user
+-- copies it to link another one.
+--
+-- This is still a single-user design. Swap `owner` for auth.uid() and add
+-- Supabase Auth before anyone else uses the project.
 alter table folders    enable row level security;
 alter table notebooks  enable row level security;
 alter table notes      enable row level security;
@@ -122,11 +131,20 @@ alter table strokes    enable row level security;
 alter table items      enable row level security;
 alter table recordings enable row level security;
 
+create or replace function current_vault() returns text
+language sql stable as $$
+  select nullif(current_setting('request.headers', true)::json->>'x-vault-id', '')
+$$;
+
 do $$
 declare t text;
 begin
   foreach t in array array['folders','notebooks','notes','pages','strokes','items','recordings'] loop
     execute format('drop policy if exists anon_all on %I', t);
-    execute format('create policy anon_all on %I for all to anon using (true) with check (true)', t);
+    execute format('drop policy if exists vault_scoped on %I', t);
+    execute format(
+      'create policy vault_scoped on %I for all to anon
+         using (owner is not distinct from current_vault())
+         with check (owner is not distinct from current_vault())', t);
   end loop;
 end $$;

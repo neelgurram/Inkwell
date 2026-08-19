@@ -1,6 +1,7 @@
 import { db } from '../db/schema'
 import { uid, updateNote } from '../db/repo'
 import { reindexNote } from './index'
+import { apiHeaders } from './client'
 import type { Stroke, TranscriptSegment } from '../types'
 
 const API = import.meta.env.VITE_API_BASE ?? '/api'
@@ -29,7 +30,7 @@ export async function transcribeLecture(
   const url = `${API}/ai/transcribe-audio?mime=${encodeURIComponent(recording.mimeType)}&filename=lecture.${ext}`
   const res = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': recording.mimeType || 'application/octet-stream' },
+    headers: apiHeaders({ 'content-type': recording.mimeType || 'application/octet-stream' }),
     body: recording.blob,
   })
   if (!res.ok) {
