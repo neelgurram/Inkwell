@@ -1,5 +1,6 @@
 import { db } from '../db/schema'
 import { drawStroke } from '../ink/render'
+import { paintPaper } from '../templates'
 import type { Page, PageItem } from '../types'
 
 function loadImage(blob: Blob): Promise<HTMLImageElement> {
@@ -34,45 +35,6 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
     lines.push(line)
   }
   return lines
-}
-
-function paintPaper(ctx: CanvasRenderingContext2D, page: Page) {
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, page.width, page.height)
-  ctx.save()
-  ctx.strokeStyle = '#dfe6ee'
-  ctx.lineWidth = 1
-  if (page.background === 'lined') {
-    for (let y = 96; y < page.height; y += 48) {
-      ctx.beginPath()
-      ctx.moveTo(64, y)
-      ctx.lineTo(page.width - 64, y)
-      ctx.stroke()
-    }
-  } else if (page.background === 'grid') {
-    for (let x = 0; x < page.width; x += 40) {
-      ctx.beginPath()
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x, page.height)
-      ctx.stroke()
-    }
-    for (let y = 0; y < page.height; y += 40) {
-      ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(page.width, y)
-      ctx.stroke()
-    }
-  } else if (page.background === 'dots') {
-    ctx.fillStyle = '#c9d4e0'
-    for (let x = 40; x < page.width; x += 40) {
-      for (let y = 40; y < page.height; y += 40) {
-        ctx.beginPath()
-        ctx.arc(x, y, 1.6, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  }
-  ctx.restore()
 }
 
 function paintShape(ctx: CanvasRenderingContext2D, item: PageItem) {
@@ -121,7 +83,7 @@ export async function composePage(page: Page, scale = 1): Promise<HTMLCanvasElem
     const img = await loadImage(page.pdfBitmap)
     ctx.drawImage(img, 0, 0, page.width, page.height)
   } else {
-    paintPaper(ctx, page)
+    paintPaper(ctx, page.background, page.width, page.height)
   }
 
   const items = await db.items.where('pageId').equals(page.id).toArray()

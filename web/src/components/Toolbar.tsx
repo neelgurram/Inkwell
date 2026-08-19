@@ -1,19 +1,20 @@
 import { useEffect, useState } from 'react'
 import { history } from '../ink/history'
 import { HIGHLIGHT_COLORS, INK_COLORS, PEN_SIZES, useUI } from '../state/store'
+import { Icon, type IconName } from './Icon'
 import type { ToolKind } from '../types'
 
-const TOOLS: { id: ToolKind; icon: string; label: string; key: string }[] = [
-  { id: 'pen', icon: '✒️', label: 'Pen', key: '1' },
-  { id: 'highlighter', icon: '🖍️', label: 'Highlighter', key: '2' },
-  { id: 'eraser', icon: '🧽', label: 'Eraser', key: '3' },
-  { id: 'select', icon: '⬚', label: 'Lasso select', key: '4' },
-  { id: 'text', icon: '🇹', label: 'Text box', key: '5' },
-  { id: 'rect', icon: '▭', label: 'Rectangle', key: '6' },
-  { id: 'ellipse', icon: '◯', label: 'Ellipse', key: '7' },
-  { id: 'arrow', icon: '↗', label: 'Arrow', key: '8' },
-  { id: 'line', icon: '／', label: 'Line', key: '9' },
-  { id: 'hand', icon: '✋', label: 'Pan / scroll', key: '0' },
+const TOOLS: { id: ToolKind; icon: IconName; label: string; key: string }[] = [
+  { id: 'pen', icon: 'pen', label: 'Pen', key: '1' },
+  { id: 'highlighter', icon: 'highlighter', label: 'Highlighter', key: '2' },
+  { id: 'eraser', icon: 'eraser', label: 'Eraser', key: '3' },
+  { id: 'select', icon: 'lasso', label: 'Lasso select', key: '4' },
+  { id: 'text', icon: 'text', label: 'Text box', key: '5' },
+  { id: 'rect', icon: 'rect', label: 'Rectangle', key: '6' },
+  { id: 'ellipse', icon: 'ellipse', label: 'Ellipse', key: '7' },
+  { id: 'arrow', icon: 'arrow', label: 'Arrow', key: '8' },
+  { id: 'line', icon: 'line', label: 'Line', key: '9' },
+  { id: 'hand', icon: 'hand', label: 'Pan', key: '0' },
 ]
 
 export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
@@ -45,6 +46,8 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
   const colors = tool === 'highlighter' ? HIGHLIGHT_COLORS : INK_COLORS
   const activeColor = tool === 'highlighter' ? highlightColor : penColor
   const setColor = tool === 'highlighter' ? setHighlightColor : setPenColor
+  const inking = tool === 'pen' || tool === 'highlighter' || tool === 'text' ||
+    tool === 'rect' || tool === 'ellipse' || tool === 'arrow' || tool === 'line'
 
   return (
     <div className="toolbar">
@@ -53,13 +56,17 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
           <button
             key={t.id}
             className={tool === t.id ? 'tool on' : 'tool'}
-            title={`${t.label} (${t.key})`}
+            title={`${t.label}  (${t.key})`}
+            aria-label={t.label}
+            aria-pressed={tool === t.id}
             onClick={() => setTool(t.id)}
           >
-            {t.icon}
+            <Icon name={t.icon} />
           </button>
         ))}
-        <button className="tool" title="Insert image" onClick={onInsertImage}>🖼</button>
+        <button className="tool" title="Insert image" aria-label="Insert image" onClick={onInsertImage}>
+          <Icon name="image" />
+        </button>
       </div>
 
       <div className="divider" />
@@ -73,11 +80,11 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
               onClick={() => setEraserSize(s)}
               title={`Eraser ${s}px`}
             >
-              <span style={{ width: s / 2 + 4, height: s / 2 + 4, borderRadius: '50%', border: '2px solid currentColor' }} />
+              <span style={{ width: s / 2.4 + 5, height: s / 2.4 + 5, background: 'none', border: '1.5px solid currentColor' }} />
             </button>
           ))}
         </div>
-      ) : (
+      ) : inking ? (
         <>
           <div className="swatches">
             {colors.map(c => (
@@ -87,6 +94,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
                 style={{ background: c }}
                 onClick={() => setColor(c)}
                 title={c}
+                aria-label={`Colour ${c}`}
               />
             ))}
             <label className="swatch custom" title="Custom colour">
@@ -101,37 +109,46 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
                 onClick={() => setPenSize(s)}
                 title={`${s}px`}
               >
-                <span style={{ width: s + 3, height: s + 3, borderRadius: '50%', background: 'currentColor' }} />
+                <span style={{ width: s + 3, height: s + 3 }} />
               </button>
             ))}
           </div>
         </>
-      )}
+      ) : null}
 
       <div className="divider" />
 
-      <div className="undo">
-        <button onClick={() => void history.undo()} disabled={!history.canUndo} title="Undo (Ctrl+Z)">↶</button>
-        <button onClick={() => void history.redo()} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">↷</button>
+      <div className="tools">
+        <button className="tool" onClick={() => void history.undo()} disabled={!history.canUndo} title="Undo  (Ctrl+Z)">
+          <Icon name="undo" />
+        </button>
+        <button className="tool" onClick={() => void history.redo()} disabled={!history.canRedo} title="Redo  (Ctrl+Shift+Z)">
+          <Icon name="redo" />
+        </button>
       </div>
 
       <div className="zoom">
-        <button onClick={() => setZoom(zoom - 0.15)} title="Zoom out">−</button>
-        <span onClick={() => setZoom(1)} title="Reset zoom">{Math.round(zoom * 100)}%</span>
-        <button onClick={() => setZoom(zoom + 0.15)} title="Zoom in">+</button>
+        <button
+          className={`tool ${fingerDraws ? '' : 'on'}`}
+          title={
+            fingerDraws
+              ? 'Finger draws. Tap for stylus-only, so your palm scrolls instead.'
+              : 'Stylus only — fingers scroll and pinch. Tap to let your finger draw.'
+          }
+          onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
+        >
+          <Icon name={fingerDraws ? 'hand' : 'pen'} size={18} />
+        </button>
+        <button className="tool" onClick={() => setZoom(zoom - 0.15)} title="Zoom out">
+          <Icon name="minus" size={18} />
+        </button>
+        <span className="zoom-value" onClick={() => setZoom(1)} title="Reset zoom">
+          {Math.round(zoom * 100)}%
+        </span>
+        <button className="tool" onClick={() => setZoom(zoom + 0.15)} title="Zoom in">
+          <Icon name="plus" size={18} />
+        </button>
       </div>
-
-      <button
-        className={`tool ${fingerDraws ? '' : 'on'}`}
-        title={
-          fingerDraws
-            ? 'Finger draws. Tap to switch to stylus-only, so your palm and fingers scroll instead.'
-            : 'Stylus only — fingers scroll and pinch, palm is ignored. Tap to let your finger draw.'
-        }
-        onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
-      >
-        {fingerDraws ? '👆' : '✍️'}
-      </button>
     </div>
   )
 }

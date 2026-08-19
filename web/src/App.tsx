@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db/schema'
-import { createNote, createNotebook, ensureSeed } from './db/repo'
+import { ensureSeed } from './db/repo'
 import { useUI } from './state/store'
-import { Sidebar } from './components/Sidebar'
+import { applyTheme, watchSystemTheme } from './state/theme'
+import { Home } from './components/Home'
 import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
@@ -12,68 +13,47 @@ import { LecturePanel } from './components/LecturePanel'
 import { startJarvisBridge } from './jarvis/bridge'
 import { startSync } from './sync/supabase'
 import { startIndexer } from './ai/indexer'
+import { startAutoBackup } from './db/backup'
 
 export default function App() {
-  const { activeNoteId, setActiveNote, sidebarOpen, toggleSidebar, panel } = useUI()
-  const note = useLiveQuery(() => (activeNoteId ? db.notes.get(activeNoteId) : undefined), [activeNoteId])
-  const noteCount = useLiveQuery(() => db.notes.count(), []) ?? 0
+  const { activeNoteId, panel, view, themeMode } = useUI()
+  const note = useLiveQuery(
+    () => (activeNoteId ? db.notes.get(activeNoteId) : undefined),
+    [activeNoteId],
+  )
 
   useEffect(() => {
-    void (async () => {
-      await ensureSeed()
-      if (!useUI.getState().activeNoteId) {
-        const latest = await db.notes.orderBy('updatedAt').reverse().first()
-        if (latest) setActiveNote(latest.id)
-      }
-    })()
+    void ensureSeed()
     const stopJarvis = startJarvisBridge()
     const stopSync = startSync()
     const stopIndexer = startIndexer()
+    const stopBackup = startAutoBackup()
     return () => {
       stopJarvis()
       stopSync()
       stopIndexer()
+      stopBackup()
     }
-  }, [setActiveNote])
+  }, [])
+
+  // Only relevant while the user has chosen "system"; harmless otherwise.
+  useEffect(() => watchSystemTheme(() => applyTheme(themeMode)), [themeMode])
+
+  if (view === 'home' || !activeNoteId || !note) return <Home />
 
   return (
-    <div className={`app ${sidebarOpen ? '' : 'collapsed'}`}>
-      <Sidebar />
-
+    <div className="app">
       <main>
-        <button className="rail-toggle" onClick={toggleSidebar} title="Toggle library">
-          {sidebarOpen ? '❮' : '❯'}
-        </button>
-
-        {activeNoteId && note ? (
-          <NoteEditor noteId={activeNoteId} />
-        ) : (
-          <div className="empty-state">
-            <h1>Inkwell</h1>
-            <p>
-              Handwritten notes with pressure-sensitive ink, PDF annotation, audio recording synced
-              to every stroke, and AI that reads your handwriting back to you.
-            </p>
-            <button
-              onClick={async () => {
-                const nb =
-                  (await db.notebooks.orderBy('createdAt').first()) ?? (await createNotebook('Quick Notes'))
-                setActiveNote((await createNote(nb.id)).id)
-              }}
-            >
-              {noteCount ? 'New note' : 'Create your first note'}
-            </button>
-          </div>
-        )}
+        <NoteEditor noteId={activeNoteId} />
       </main>
 
-      {activeNoteId && panel !== 'none' && (
+      {panel !== 'none' && (
         <div className="rightbar">
           {panel === 'search' && <SearchPanel />}
           {panel === 'ai' && <AIPanel noteId={activeNoteId} />}
           {panel === 'flashcards' && <FlashcardsPanel noteId={activeNoteId} />}
           {panel === 'lecture' && <LecturePanel noteId={activeNoteId} />}
-          {panel === 'pages' && note && <PagesPanel noteId={activeNoteId} title={note.title} />}
+          {panel === 'pages' && <PagesPanel noteId={activeNoteId} title={note.title} />}
         </div>
       )}
     </div>

@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { drainQueue, pendingOps, pullAll, setVaultId, syncEnabled, vaultId } from '../sync/supabase'
 import { onIndexerState, type IndexerState } from '../ai/indexer'
-import { downloadBackup, importBackup, requestPersistence, type StorageState } from '../db/backup'
+import {
+  downloadBackup, importBackup, lastAutoBackupAt, readAutoBackup,
+  requestPersistence, writeAutoBackup, type StorageState,
+} from '../db/backup'
 
 /** Library-level status: what the background indexer is doing, and the state of
  *  cloud backup — including the vault id, which is the only thing that makes a
@@ -14,12 +17,15 @@ export function CloudStatus() {
   const [showVault, setShowVault] = useState(false)
   const [storage, setStorage] = useState<StorageState | null>(null)
   const restoreInput = useRef<HTMLInputElement>(null)
+  const [autoAt, setAutoAt] = useState(lastAutoBackupAt())
 
   useEffect(() => onIndexerState(setIndexer), [])
 
   // Ask the browser to stop treating these notes as disposable cache.
   useEffect(() => {
     void requestPersistence().then(setStorage)
+    const id = window.setInterval(() => setAutoAt(lastAutoBackupAt()), 15_000)
+    return () => window.clearInterval(id)
   }, [])
 
   useEffect(() => {
@@ -68,12 +74,17 @@ export function CloudStatus() {
   return (
     <div className="cloud">
       <div className="cloud-row">
-        <span className={`cloud-label ${storage?.persisted ? 'dim' : 'warn'}`}>
+        <span className={`cloud-label ${storage?.persisted ? 'good' : 'warn'}`}>
           {storage === null
             ? 'Checking storage…'
             : storage.persisted
               ? `Storage protected${storage.usage ? ` · ${mb(storage.usage)} used` : ''}`
-              : 'Storage is evictable — add to Home Screen and keep a backup'}
+              : 'Storage evictable — install to Home Screen to protect it'}
+        </span>
+      </div>
+      <div className="cloud-row">
+        <span className="cloud-label dim">
+          {autoAt ? `Auto-backup ${new Date(autoAt).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Auto-backup pending'}
         </span>
       </div>
 
@@ -85,6 +96,8 @@ export function CloudStatus() {
             setMessage(null)
             try {
               const bytes = await downloadBackup(step => setBusy(`Backing up ${step}…`))
+              await writeAutoBackup()
+              setAutoAt(lastAutoBackupAt())
               setMessage(`Backup saved (${(bytes / 1048576).toFixed(1)} MB).`)
             } catch (e) {
               setMessage(e instanceof Error ? e.message : String(e))
@@ -97,6 +110,24 @@ export function CloudStatus() {
         </button>
         <button disabled={!!busy} onClick={() => restoreInput.current?.click()}>
           Restore file
+        </button>
+        <button
+          disabled={!!busy}
+          title="Recover from the app's own most recent automatic snapshot"
+          onClick={async () => {
+            const snap = await readAutoBackup('latest')
+            if (!snap) { setMessage('No automatic snapshot yet.'); return }
+            if (!confirm(`Restore the snapshot from ${new Date(snap.meta.at).toLocaleString()}? Existing notes are kept.`)) return
+            setBusy('Restoring snapshot…')
+            try {
+              const r = await importBackup(snap.blob)
+              setMessage(`Recovered ${r.notes} note(s), ${r.strokes} stroke(s).`)
+            } catch (e) {
+              setMessage(e instanceof Error ? e.message : String(e))
+            } finally { setBusy(null) }
+          }}
+        >
+          Recover
         </button>
       </div>
       <input

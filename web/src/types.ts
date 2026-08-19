@@ -13,7 +13,16 @@ export type ToolKind =
   | 'arrow'
   | 'hand'
 
-export type PageBackground = 'blank' | 'lined' | 'grid' | 'dots' | 'pdf'
+export type PageBackground =
+  | 'blank'
+  | 'lined'
+  | 'grid'
+  | 'dots'
+  | 'graph'
+  | 'cornell'
+  | 'music'
+  | 'planner'
+  | 'pdf'
 
 /** Strokes store points flat — [x, y, pressure, tMs, ...] — which keeps a dense
  *  page of handwriting to a few hundred KB instead of a few MB of objects. */

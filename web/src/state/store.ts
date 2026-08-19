@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { fingerDraws, loadSettings, saveSettings, type Settings } from './settings'
+import { applyTheme, loadTheme, saveTheme, type ThemeMode } from './theme'
 import type { ToolKind } from '../types'
 
 export const INK_COLORS = [
@@ -30,7 +31,6 @@ interface UIState {
   activeNoteId: string | null
   activePageId: string | null
   zoom: number
-  sidebarOpen: boolean
   panel: 'none' | 'search' | 'ai' | 'flashcards' | 'pages' | 'lecture'
 
   /** Playback head, in ms into the note's recording; null when idle. */
@@ -43,6 +43,13 @@ interface UIState {
   settings: Settings
   /** Whether a finger touch currently puts ink on the page. */
   fingerDraws: boolean
+  /** Resolved appearance actually in effect. */
+  theme: 'light' | 'dark'
+  themeMode: ThemeMode
+  setTheme: (m: ThemeMode) => void
+  /** null = the home screen; otherwise the note being edited. */
+  view: 'home' | 'editor'
+  goHome: () => void
   setTouchMode: (m: Settings['touchMode']) => void
   markPenSeen: () => void
   setAutoIndex: (v: boolean) => void
@@ -55,7 +62,6 @@ interface UIState {
   setActiveNote: (id: string | null) => void
   setActivePage: (id: string | null) => void
   setZoom: (z: number) => void
-  toggleSidebar: () => void
   setPanel: (p: UIState['panel']) => void
   setPlayhead: (ms: number | null) => void
   setRecording: (b: boolean) => void
@@ -76,7 +82,6 @@ export const useUI = create<UIState>(set => ({
   activeNoteId: null,
   activePageId: null,
   zoom: 1,
-  sidebarOpen: true,
   panel: 'none',
 
   playheadMs: null,
@@ -87,6 +92,12 @@ export const useUI = create<UIState>(set => ({
 
   settings: loadSettings(),
   fingerDraws: fingerDraws(loadSettings()),
+  theme: applyTheme(loadTheme()),
+  themeMode: loadTheme(),
+  view: 'home',
+
+  setTheme: mode => set({ theme: saveTheme(mode), themeMode: mode }),
+  goHome: () => set({ view: 'home', activeNoteId: null, activePageId: null, playheadMs: null }),
 
   setTouchMode: touchMode =>
     set(() => {
@@ -111,10 +122,10 @@ export const useUI = create<UIState>(set => ({
   setPenSize: penSize => set({ penSize }),
   setHighlightColor: highlightColor => set({ highlightColor }),
   setEraserSize: eraserSize => set({ eraserSize }),
-  setActiveNote: activeNoteId => set({ activeNoteId, activePageId: null, playheadMs: null }),
+  setActiveNote: activeNoteId =>
+    set({ activeNoteId, activePageId: null, playheadMs: null, view: activeNoteId ? 'editor' : 'home' }),
   setActivePage: activePageId => set({ activePageId }),
   setZoom: zoom => set({ zoom: Math.min(4, Math.max(0.25, zoom)) }),
-  toggleSidebar: () => set(s => ({ sidebarOpen: !s.sidebarOpen })),
   setPanel: panel => set(s => ({ panel: s.panel === panel ? 'none' : panel })),
   setPlayhead: playheadMs => set({ playheadMs }),
   setRecording: isRecording => set({ isRecording }),

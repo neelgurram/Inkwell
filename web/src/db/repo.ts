@@ -300,8 +300,9 @@ let seeding: Promise<void> | null = null
 export async function ensureSeed() {
   seeding ??= (async () => {
     if (await db.notebooks.count()) return
-    const nb = await createNotebook('Quick Notes')
-    await createNote(nb.id, 'Welcome to Inkwell')
+    // Just a home for notes — the home screen shows its own empty state, so
+    // inventing a placeholder note would only be clutter to delete.
+    await createNotebook('My Notes')
   })()
   return seeding
 }

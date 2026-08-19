@@ -234,3 +234,65 @@ export async function importBackup(file: File | Blob): Promise<RestoreReport> {
 
   return report
 }
+
+// -------------------------------------------------------- auto backup
+
+/**
+ * Rolling automatic backup kept inside IndexedDB itself.
+ *
+ * Cloud sync covers device loss and eviction, but it needs network and a
+ * configured project. This is the belt to that braces: a full snapshot written
+ * locally on a timer, so even a botched restore or a bad edit has something to
+ * fall back to. Two generations are kept — the newest and the previous — so a
+ * snapshot taken *after* something went wrong never overwrites the good one.
+ */
+const AUTO_KEY = 'inkwell.autobackup'
+const AUTO_PREV_KEY = 'inkwell.autobackup.prev'
+const AUTO_INTERVAL_MS = 10 * 60_000
+
+export interface AutoBackupMeta {
+  at: number
+  bytes: number
+  notes: number
+}
+
+export async function writeAutoBackup(): Promise<AutoBackupMeta | null> {
+  const noteCount = await db.notes.count()
+  // Never let an empty database overwrite a good snapshot.
+  if (!noteCount) return null
+
+  const blob = await exportBackup()
+  const meta: AutoBackupMeta = { at: Date.now(), bytes: blob.size, notes: noteCount }
+  const previous = await db.table('meta').get(AUTO_KEY).catch(() => undefined)
+  if (previous) await db.table('meta').put({ ...previous, key: AUTO_PREV_KEY })
+  await db.table('meta').put({ key: AUTO_KEY, blob, meta })
+  localStorage.setItem('inkwell.lastAutoBackup', String(meta.at))
+  return meta
+}
+
+export async function readAutoBackup(which: 'latest' | 'previous' = 'latest') {
+  const row = await db.table('meta').get(which === 'latest' ? AUTO_KEY : AUTO_PREV_KEY)
+  return row as { key: string; blob: Blob; meta: AutoBackupMeta } | undefined
+}
+
+export const lastAutoBackupAt = () => Number(localStorage.getItem('inkwell.lastAutoBackup') ?? 0)
+
+export function startAutoBackup() {
+  const tick = () => {
+    if (Date.now() - lastAutoBackupAt() < AUTO_INTERVAL_MS) return
+    void writeAutoBackup().catch(err => console.warn('[inkwell] auto-backup skipped:', err))
+  }
+  const id = window.setInterval(tick, 60_000)
+  // Also snapshot when the app is being closed or backgrounded, which is
+  // exactly when an iOS tab is most likely to be reclaimed.
+  const onHide = () => {
+    if (document.visibilityState === 'hidden') tick()
+  }
+  document.addEventListener('visibilitychange', onHide)
+  const kick = window.setTimeout(tick, 20_000)
+  return () => {
+    window.clearInterval(id)
+    window.clearTimeout(kick)
+    document.removeEventListener('visibilitychange', onHide)
+  }
+}

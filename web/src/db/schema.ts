@@ -14,6 +14,7 @@ export class InkwellDB extends Dexie {
   recordings!: Table<Recording, string>
   flashcards!: Table<Flashcard, string>
   segments!: Table<TranscriptSegment, string>
+  meta!: Table<{ key: string; blob?: Blob; meta?: unknown }, string>
   syncQueue!: Table<SyncOp, number>
 
   constructor() {
@@ -31,6 +32,11 @@ export class InkwellDB extends Dexie {
     })
     this.version(2).stores({
       segments: 'id, noteId, recordingId, start, [noteId+start]',
+    })
+    // Rolling local snapshots, so there is always a fallback copy on the
+    // device itself even when sync has never run.
+    this.version(3).stores({
+      meta: 'key',
     })
   }
 }

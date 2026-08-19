@@ -10,6 +10,7 @@ import { exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
 import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
 import { AudioBar } from './AudioBar'
+import { Icon } from './Icon'
 import type { PageItem } from '../types'
 
 function readImageSize(blob: Blob): Promise<{ w: number; h: number }> {
@@ -29,7 +30,7 @@ function readImageSize(blob: Blob): Promise<{ w: number; h: number }> {
 }
 
 export function NoteEditor({ noteId }: { noteId: string }) {
-  const { activePageId, setActivePage, setPanel, panel, zoom } = useUI()
+  const { activePageId, setActivePage, setPanel, panel, zoom, goHome } = useUI()
   const note = useLiveQuery(() => db.notes.get(noteId), [noteId])
   const pages = useLiveQuery(() => db.pages.where('noteId').equals(noteId).sortBy('index'), [noteId]) ?? []
   const pdfInput = useRef<HTMLInputElement>(null)
@@ -139,21 +140,41 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   return (
     <div className="editor">
       <header className="editor-head">
+        <button className="ghost-btn" title="All notes" onClick={goHome}>
+          <Icon name="home" size={18} />
+        </button>
         <input
           className="title"
           value={note.title}
           onChange={e => void renameNote(noteId, e.target.value)}
-          placeholder="Untitled Note"
+          placeholder="Untitled"
         />
         <div className="head-actions">
-          <button onClick={() => void addPage(noteId, pages.at(-1)?.background ?? 'blank')}>+ Page</button>
-          <button onClick={() => pdfInput.current?.click()}>Import PDF</button>
-          <button onClick={() => void exportNoteToPdf(note)}>Export PDF</button>
-          <button className={panel === 'pages' ? 'on' : ''} onClick={() => setPanel('pages')}>Pages</button>
-          <button className={panel === 'search' ? 'on' : ''} onClick={() => setPanel('search')}>Search</button>
-          <button className={panel === 'ai' ? 'on' : ''} onClick={() => setPanel('ai')}>AI</button>
-          <button className={panel === 'lecture' ? 'on' : ''} onClick={() => setPanel('lecture')}>Lecture</button>
-          <button className={panel === 'flashcards' ? 'on' : ''} onClick={() => setPanel('flashcards')}>Cards</button>
+          <button className="ghost-btn" title="Add page" onClick={() => void addPage(noteId, pages.at(-1)?.background ?? 'blank')}>
+            <Icon name="plus" size={18} />
+          </button>
+          <button className="ghost-btn" title="Import PDF" onClick={() => pdfInput.current?.click()}>
+            <Icon name="upload" size={18} />
+          </button>
+          <button className="ghost-btn" title="Export PDF" onClick={() => void exportNoteToPdf(note)}>
+            <Icon name="download" size={18} />
+          </button>
+          <div className="divider" />
+          <button className={`ghost-btn ${panel === 'pages' ? 'on' : ''}`} title="Pages" onClick={() => setPanel('pages')}>
+            <Icon name="pages" size={18} />
+          </button>
+          <button className={`ghost-btn ${panel === 'search' ? 'on' : ''}`} title="Search" onClick={() => setPanel('search')}>
+            <Icon name="search" size={18} />
+          </button>
+          <button className={`ghost-btn ${panel === 'lecture' ? 'on' : ''}`} title="Lecture transcript" onClick={() => setPanel('lecture')}>
+            <Icon name="mic" size={18} />
+          </button>
+          <button className={`ghost-btn ${panel === 'flashcards' ? 'on' : ''}`} title="Flashcards" onClick={() => setPanel('flashcards')}>
+            <Icon name="cards" size={18} />
+          </button>
+          <button className={`ghost-btn ${panel === 'ai' ? 'on' : ''}`} title="AI" onClick={() => setPanel('ai')}>
+            <Icon name="sparkle" size={18} />
+          </button>
         </div>
       </header>
 

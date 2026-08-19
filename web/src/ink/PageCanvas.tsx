@@ -7,6 +7,7 @@ import { bboxOf, itemHit, pointInPolygon, strokeHit, strokeInPolygon, translateS
 import { drawStroke, livePath } from './render'
 import { useUI } from '../state/store'
 import { recorder, seekBus } from '../audio/recorder'
+import { paintPaper } from '../templates'
 import type { Page, PageItem, Stroke } from '../types'
 
 const bitmapCache = new Map<string, HTMLImageElement>()
@@ -33,51 +34,14 @@ function useBlobImage(key: string, blob?: Blob) {
 }
 
 function paintBackground(ctx: CanvasRenderingContext2D, page: Page, bg: HTMLImageElement | null) {
-  ctx.fillStyle = '#ffffff'
-  ctx.fillRect(0, 0, page.width, page.height)
   if (page.background === 'pdf' && bg) {
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, page.width, page.height)
     ctx.drawImage(bg, 0, 0, page.width, page.height)
     return
   }
-  ctx.save()
-  ctx.strokeStyle = '#dfe6ee'
-  ctx.lineWidth = 1
-  if (page.background === 'lined') {
-    for (let y = 96; y < page.height; y += 48) {
-      ctx.beginPath()
-      ctx.moveTo(64, y)
-      ctx.lineTo(page.width - 64, y)
-      ctx.stroke()
-    }
-    ctx.strokeStyle = '#f2b8b8'
-    ctx.beginPath()
-    ctx.moveTo(110, 40)
-    ctx.lineTo(110, page.height - 40)
-    ctx.stroke()
-  } else if (page.background === 'grid') {
-    for (let x = 0; x < page.width; x += 40) {
-      ctx.beginPath()
-      ctx.moveTo(x, 0)
-      ctx.lineTo(x, page.height)
-      ctx.stroke()
-    }
-    for (let y = 0; y < page.height; y += 40) {
-      ctx.beginPath()
-      ctx.moveTo(0, y)
-      ctx.lineTo(page.width, y)
-      ctx.stroke()
-    }
-  } else if (page.background === 'dots') {
-    ctx.fillStyle = '#c9d4e0'
-    for (let x = 40; x < page.width; x += 40) {
-      for (let y = 40; y < page.height; y += 40) {
-        ctx.beginPath()
-        ctx.arc(x, y, 1.6, 0, Math.PI * 2)
-        ctx.fill()
-      }
-    }
-  }
-  ctx.restore()
+  // One renderer for editor, thumbnails and export, so they cannot drift.
+  paintPaper(ctx, page.background, page.width, page.height)
 }
 
 function drawShape(ctx: CanvasRenderingContext2D, item: PageItem, dim = false) {
