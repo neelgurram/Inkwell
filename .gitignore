@@ -7,3 +7,10 @@ dist-ssr/
 .DS_Store
 *.log
 web/dev-dist/
+
+# tsc must never emit next to the sources; Vite owns the build output.
+# A stray App.js beside App.tsx can win module resolution and silently ship
+# stale code.
+web/src/**/*.js
+web/src/**/*.js.map
+*.tsbuildinfo
