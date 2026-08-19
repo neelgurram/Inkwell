@@ -29,6 +29,12 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],
+        // Without these a new deploy sits behind the old service worker until
+        // every tab is closed — so you ship a fix, reload, and still see the
+        // old app. Take control immediately instead.
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
       },
       devOptions: { enabled: false },
     }),
