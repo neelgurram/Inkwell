@@ -107,18 +107,29 @@ audio — because it needs real timestamps, not just text. There is no offline f
 speech; without one of those two keys the Lecture panel says so plainly instead of
 pretending.
 
-**Model ids go stale.** Groq's catalogue turns over, and a retired id 404s on every call.
-Check what your account actually has before trusting the defaults, and override via env
-rather than editing source:
+**Model ids go stale, and listing them is not proof they work.** Both providers bit us
+here: Groq retires ids outright, and Gemini kept `gemini-2.5-flash` in `/models` while
+returning *"no longer available to new users"* on the first real call. Defaults therefore
+prefer floating aliases (`gemini-flash-latest`) over pinned versions, and everything is
+overridable by env rather than requiring a source edit. To see what an account really has:
 
 ```bash
 curl https://api.groq.com/openai/v1/models -H "authorization: Bearer $GROQ_API_KEY"
+curl "https://generativelanguage.googleapis.com/v1beta/models?key=$GEMINI_API_KEY"
 ```
 
-Groq currently ships no vision model on the free tier, so it declares itself text-only and
-the router skips it for OCR instead of failing. **Handwriting transcription therefore needs
-a Gemini key**; a Groq key alone gives you lecture transcription, summaries, flashcards and
-Q&A, but not handwriting OCR.
+Groq ships no vision model on the free tier, so it declares itself text-only and the router
+skips it for OCR rather than failing. **Handwriting OCR needs a Gemini key.** A Groq key
+alone gives lecture transcription, summaries, flashcards and Q&A — but not handwriting, and
+embeddings fall back to the offline hash since Groq has no embeddings endpoint.
+
+Transient failures get one retry before the chain moves on: Gemini answers 503 "high
+demand" under load, and dropping to a weaker provider for something that succeeds a second
+later is the wrong trade.
+
+Embedding width is pinned to 768 (`GEMINI_EMBED_DIM`) because `gemini-embedding-001`
+defaults to 3072 and every vector in the database has to be the same width as the
+`vector(768)` column in `supabase/schema.sql`.
 
 ## Getting it on your iPad
 
@@ -162,6 +173,7 @@ scrolling a 50-page document never mounts more than four pages.
   verified by inspection — not by running them. Test this first on real hardware.
 - Handwriting OCR needs a Gemini key — Groq has no free vision model (see above). With a
   Groq key alone, notes are still embedded and searchable, but handwriting is not read.
+- Sync deletions still do not propagate between devices, by design (see Storage model).
 - Groq caps free uploads at 25 MB, which is roughly a 90-minute Opus recording. Longer
   lectures need chunking, which would mean re-encoding; today the app reports the limit
   rather than silently truncating.

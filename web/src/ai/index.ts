@@ -30,6 +30,14 @@ export async function transcribeNote(
   onProgress?.(pages.length, pages.length)
 
   const transcript = chunks.join('\n\n')
+  if (!transcript.trim()) {
+    // Silently doing nothing reads as "the button is broken". Say what happened.
+    throw new Error(
+      pages.length
+        ? 'Nothing readable on these pages yet — write or import something first.'
+        : 'This note has no pages.',
+    )
+  }
   await updateNote(noteId, { transcript, transcribedAt: Date.now() })
   await reindexNote(noteId)
   return transcript

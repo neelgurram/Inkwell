@@ -33,17 +33,33 @@ export async function run(capability, payload) {
   // If everything is cooling down, try anyway rather than failing outright.
   const pool = candidates.length ? candidates : CHAIN.filter(p => p.available() && (capability !== 'vision' || p.supportsVision))
 
+  /** 5xx and connection blips are the provider being briefly busy, not the
+   *  request being wrong — Gemini in particular answers 503 "high demand" under
+   *  load. Falling straight through to a weaker provider (or to none at all)
+   *  for something that would succeed a second later is the wrong trade. */
+  const transient = err => {
+    const msg = String(err?.message ?? err)
+    return /\b5\d\d\b/.test(msg) || /high demand|overload|unavailable|ECONNRESET|fetch failed|timeout/i.test(msg)
+  }
+
   for (const provider of pool) {
     const fn = provider[capability === 'embed' ? 'embed' : capability === 'vision' ? 'vision' : 'chat']
     if (!fn) continue
-    try {
-      const started = Date.now()
-      const result = await fn.call(provider, payload)
-      cooldown.delete(key(provider.name, capability))
-      return { ...result, provider: provider.name, ms: Date.now() - started }
-    } catch (err) {
-      penalise(provider.name, capability, err)
-      errors.push(`${provider.name}: ${String(err?.message ?? err).slice(0, 200)}`)
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const started = Date.now()
+        const result = await fn.call(provider, payload)
+        cooldown.delete(key(provider.name, capability))
+        return { ...result, provider: provider.name, ms: Date.now() - started }
+      } catch (err) {
+        if (attempt === 0 && transient(err)) {
+          await new Promise(r => setTimeout(r, 1200))
+          continue
+        }
+        penalise(provider.name, capability, err)
+        errors.push(`${provider.name}: ${String(err?.message ?? err).slice(0, 200)}`)
+        break
+      }
     }
   }
   const error = new Error(`all providers failed -> ${errors.join(' | ')}`)

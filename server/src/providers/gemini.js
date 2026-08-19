@@ -1,8 +1,18 @@
 const BASE = 'https://generativelanguage.googleapis.com/v1beta'
 
 const key = () => process.env.GEMINI_API_KEY?.trim()
-const textModel = () => process.env.GEMINI_MODEL || 'gemini-2.5-flash'
-const embedModel = () => process.env.GEMINI_EMBED_MODEL || 'text-embedding-004'
+
+// Prefer the floating aliases. Pinned ids go stale — models get retired, and
+// some stay listed by /models while returning "no longer available to new
+// users" on the first real call, so listing them is not proof they work.
+// The -latest aliases track whatever the account can actually use.
+const textModel = () => process.env.GEMINI_MODEL || 'gemini-flash-latest'
+const embedModel = () => process.env.GEMINI_EMBED_MODEL || 'gemini-embedding-001'
+
+/** Embeddings are stored in a pgvector(768) column and compared client-side, so
+ *  every vector in the database has to be the same width. gemini-embedding-001
+ *  defaults to 3072, hence the explicit request. */
+const EMBED_DIM = Number(process.env.GEMINI_EMBED_DIM || 768)
 
 function parseDataUrl(dataUrl) {
   const m = /^data:([^;]+);base64,(.*)$/s.exec(dataUrl)
@@ -55,6 +65,7 @@ export const gemini = {
         requests: texts.map(text => ({
           model: `models/${embedModel()}`,
           content: { parts: [{ text }] },
+          outputDimensionality: EMBED_DIM,
         })),
       }),
     })

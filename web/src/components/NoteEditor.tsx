@@ -81,11 +81,16 @@ export function NoteEditor({ noteId }: { noteId: string }) {
     }
   }, [scrollEl, recomputeVisible])
 
+  // activePageId can still point at a page of the note we just navigated away
+  // from — useLiveQuery swaps in the new note's pages a tick later — so re-point
+  // it whenever it is not actually a page of this note.
   useEffect(() => {
-    if (!activePageId && pages.length) setActivePage(pages[0].id)
+    if (!pages.length) return
+    if (!activePageId || !pages.some(p => p.id === activePageId)) setActivePage(pages[0].id)
   }, [activePageId, pages, setActivePage])
 
-  const targetPageId = activePageId ?? pages[0]?.id
+  /** Always resolved against THIS note's pages, never a bare activePageId. */
+  const targetPage = pages.find(p => p.id === activePageId) ?? pages[0]
 
   const onPickPdf = async (file: File) => {
     setStatus('Importing PDF…')
@@ -103,8 +108,12 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   }
 
   const onPickImage = async (file: File) => {
-    if (!targetPageId) return
-    const page = pages.find(p => p.id === targetPageId)!
+    const page = targetPage
+    if (!page) {
+      setStatus('No page to place the image on.')
+      setTimeout(() => setStatus(null), 3000)
+      return
+    }
     const { w, h } = await readImageSize(file)
     const maxW = page.width * 0.6
     const scale = Math.min(1, maxW / w)
