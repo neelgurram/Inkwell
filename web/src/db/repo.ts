@@ -102,8 +102,16 @@ export async function updateNote(id: string, patch: Partial<Note>) {
   await enqueue('notes', id)
 }
 
+/**
+ * Every stroke, shape, text box and image goes through here. It must enqueue a
+ * sync op: without it, drawing alone never marked anything dirty, so a whole
+ * lecture of handwriting would sit on one device and never reach the backup.
+ * The queue collapses repeats by row id before uploading, so one entry per
+ * stroke costs nothing at drain time.
+ */
 export async function touchNote(id: string) {
   await db.notes.update(id, { updatedAt: now() })
+  await enqueue('notes', id)
 }
 
 export async function moveNote(id: string, notebookId: string) {

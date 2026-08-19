@@ -133,6 +133,11 @@ defaults to 3072 and every vector in the database has to be the same width as th
 
 ## Getting it on your iPad
 
+**Recording requires HTTPS.** `getUserMedia` only runs in a secure context. Safari exempts
+`localhost` but not a LAN IP, so over `http://192.168.x.x` the microphone is refused
+outright and lecture recording cannot work at all. Testing ink and PDFs over the LAN is
+fine; testing audio is not.
+
 **During development** — the dev server already binds `0.0.0.0`. Find your machine's LAN
 IP and open `http://<ip>:3001` in Safari on the iPad, with both devices on the same Wi-Fi.
 
@@ -165,6 +170,41 @@ run only during a rendering opportunity — in a backgrounded tab they never fir
 would sit blank. The geometry is unit-tested (`npm test` in `web/`), including that
 scrolling a 50-page document never mounts more than four pages.
 
+## Deploying
+
+The repo is deployment-ready: `vercel.json` builds `web/` and serves the Express API from
+`api/index.js` as a single function. Client build config lives in `web/.env.production`
+and is intentionally committed — the Supabase anon key and API token are shipped to every
+browser anyway, and row-level security is what actually protects the notes.
+
+Two server-side secrets must be set as environment variables on the host, never committed:
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_API_KEY` | handwriting OCR, embeddings, text |
+| `GROQ_API_KEY` | Whisper lecture transcription, fast text |
+| `INKWELL_TOKEN` | must equal `VITE_INKWELL_TOKEN` in `web/.env.production` |
+
+Without them the deployment still runs — the app is local-first, so ink, PDFs, backup and
+sync all work; only the AI features fall back to the offline stubs.
+
+## Not losing your notes
+
+Three independent layers, because one is not enough for a semester of work:
+
+1. **Persistent storage** — the app asks the browser to stop treating the database as
+   evictable cache. Chrome grants it on engagement, Safari once the app is on the Home
+   Screen. If it is refused the sidebar says so instead of staying quiet.
+2. **Cloud sync** — every stroke enqueues an upload; the app pulls on startup, so a
+   reinstalled browser or a second device fills itself back in from the vault.
+3. **Backup file** — one self-contained JSON with every note, page, stroke, image, audio
+   recording and transcript. Restore merges and never overwrites newer work, and
+   re-importing the same file twice changes nothing.
+
+Verified by wiping the database to zero and recovering it both ways: from the file
+(2 notes, 2 pages, 1 stroke, 1 recording, audio back as a real Blob with its stroke
+timings intact) and from the cloud.
+
 ## Known limitations
 
 - **Audio recording is untested end-to-end.** The code path is complete (MediaRecorder
@@ -181,8 +221,6 @@ scrolling a 50-page document never mounts more than four pages.
   read images at all, so transcription needs a real key or Ollama with a vision model.
 - Sync does not propagate deletions, by design (see Storage model). A note deleted on the
   iPad still exists on the laptop until deleted there too.
-- Sync has been exercised against the local schema but not against a live Supabase
-  project, since that needs a real account.
 - The offline embedding is a hashed bag-of-ngrams, so with no keys "semantic" search
   behaves like fuzzy keyword matching rather than true semantic retrieval.
 
