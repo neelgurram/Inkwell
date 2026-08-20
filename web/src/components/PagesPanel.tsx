@@ -3,6 +3,7 @@ import { db } from '../db/schema'
 import { addPage, deletePage, movePage, setPageBackground } from '../db/repo'
 import { exportPageToPng } from '../pdf/pdfio'
 import { useUI } from '../state/store'
+import { Icon } from './Icon'
 import type { PageBackground } from '../types'
 
 const BACKGROUNDS: PageBackground[] = ['blank', 'lined', 'grid', 'dots']
@@ -15,13 +16,21 @@ export function PagesPanel({ noteId, title }: { noteId: string; title: string })
     <div className="panel">
       <div className="panel-head">
         <h3>Pages</h3>
-        <button onClick={() => setPanel('pages')}>✕</button>
+        <button
+          className="ghost-btn tiny"
+          title="Close"
+          aria-label="Close panel"
+          onClick={() => setPanel('pages')}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       <div className="page-add">
         {BACKGROUNDS.map(bg => (
           <button key={bg} onClick={() => void addPage(noteId, bg)}>
-            + {bg}
+            <Icon name="plus" size={14} />
+            {bg}
           </button>
         ))}
       </div>
@@ -42,8 +51,12 @@ export function PagesPanel({ noteId, title }: { noteId: string; title: string })
               <span className="bg">{page.background}</span>
             </button>
             <div className="row-actions">
-              <button title="Move up" onClick={() => void movePage(page.id, -1)}>↑</button>
-              <button title="Move down" onClick={() => void movePage(page.id, 1)}>↓</button>
+              <button title="Move up" aria-label="Move page up" onClick={() => void movePage(page.id, -1)}>
+                <Icon name="chevronUp" size={15} />
+              </button>
+              <button title="Move down" aria-label="Move page down" onClick={() => void movePage(page.id, 1)}>
+                <Icon name="chevronDown" size={15} />
+              </button>
               {page.background !== 'pdf' && (
                 <select
                   value={page.background}
@@ -57,17 +70,22 @@ export function PagesPanel({ noteId, title }: { noteId: string; title: string })
                   ))}
                 </select>
               )}
-              <button title="Export page as PNG" onClick={() => void exportPageToPng(page.id, title, page.index)}>
-                ⤓
+              <button
+                title="Export page as PNG"
+                aria-label="Export page as PNG"
+                onClick={() => void exportPageToPng(page.id, title, page.index)}
+              >
+                <Icon name="download" size={15} />
               </button>
               <button
                 title="Delete page"
+                aria-label="Delete page"
                 disabled={pages.length <= 1}
                 onClick={() => {
                   if (confirm(`Delete page ${page.index + 1}?`)) void deletePage(page.id)
                 }}
               >
-                🗑
+                <Icon name="trash" size={15} />
               </button>
             </div>
           </div>

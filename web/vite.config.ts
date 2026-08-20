@@ -7,13 +7,13 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icons/icon-192.png', 'icons/icon-512.png'],
+      includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
         name: 'Inkwell',
         short_name: 'Inkwell',
         description: 'Handwritten notes, PDF annotation, audio-synced recording and AI, all offline-first.',
-        theme_color: '#101418',
-        background_color: '#101418',
+        theme_color: '#0d1117',
+        background_color: '#0d1117',
         display: 'standalone',
         orientation: 'any',
         start_url: '/',

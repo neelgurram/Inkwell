@@ -6,6 +6,7 @@ import {
   api, askNotes, autoTagNote, generateFlashcards, summarizeNote, transcribeNote,
 } from '../ai'
 import { useUI } from '../state/store'
+import { Icon } from './Icon'
 
 type Busy = null | 'transcribe' | 'summarize' | 'flashcards' | 'tags' | 'ask'
 
@@ -49,7 +50,14 @@ export function AIPanel({ noteId }: { noteId: string }) {
     <div className="panel">
       <div className="panel-head">
         <h3>AI</h3>
-        <button onClick={() => setPanel('ai')}>✕</button>
+        <button
+          className="ghost-btn tiny"
+          title="Close"
+          aria-label="Close panel"
+          onClick={() => setPanel('ai')}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       <div className="provider">Providers: {providers || '…'}</div>
@@ -178,7 +186,14 @@ export function FlashcardsPanel({ noteId }: { noteId: string }) {
     <div className="panel">
       <div className="panel-head">
         <h3>Flashcards</h3>
-        <button onClick={() => setPanel('flashcards')}>✕</button>
+        <button
+          className="ghost-btn tiny"
+          title="Close"
+          aria-label="Close panel"
+          onClick={() => setPanel('flashcards')}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       {!cards.length && <div className="muted">No cards yet. Generate some from the AI panel.</div>}

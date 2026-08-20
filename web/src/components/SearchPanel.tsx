@@ -3,6 +3,7 @@ import { keywordSearch, type SearchHit } from '../db/repo'
 import { reindexAll, semanticSearch } from '../ai'
 import { useUI } from '../state/store'
 import { seekBus } from '../audio/recorder'
+import { Icon } from './Icon'
 
 const fmtTime = (ms: number) => {
   const total = Math.floor(ms / 1000)
@@ -34,7 +35,14 @@ export function SearchPanel() {
     <div className="panel">
       <div className="panel-head">
         <h3>Search</h3>
-        <button onClick={() => setPanel('search')}>✕</button>
+        <button
+          className="ghost-btn tiny"
+          title="Close"
+          aria-label="Close panel"
+          onClick={() => setPanel('search')}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       <div className="seg">
@@ -106,7 +114,7 @@ export function SearchPanel() {
               {h.atMs !== undefined && <span className="score">{fmtTime(h.atMs)}</span>}
             </div>
             <div className="hit-meta">{h.notebook?.name ?? 'Notebook'}</div>
-            <div className="hit-snippet">{h.snippet || '—'}</div>
+            <div className="hit-snippet">{h.snippet || 'No preview yet'}</div>
           </button>
         ))}
         {!busy && query && !hits.length && <div className="muted">No matches.</div>}

@@ -11,6 +11,7 @@ import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
 import { AudioBar } from './AudioBar'
 import { Icon } from './Icon'
+import { InkwellMark } from '../brand/Logo'
 import type { PageItem } from '../types'
 
 function readImageSize(blob: Blob): Promise<{ w: number; h: number }> {
@@ -140,8 +141,8 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   return (
     <div className="editor">
       <header className="editor-head">
-        <button className="ghost-btn" title="All notes" onClick={goHome}>
-          <Icon name="home" size={18} />
+        <button className="ghost-btn mark-btn" title="All notes" aria-label="All notes" onClick={goHome}>
+          <InkwellMark size={22} />
         </button>
         <input
           className="title"

@@ -37,7 +37,7 @@ export function CloudStatus() {
   }, [])
 
   const restore = async () => {
-    if (!confirm('Pull everything from the cloud into this device? Existing notes are kept — nothing is deleted.')) return
+    if (!confirm('Pull everything from the cloud into this device? Existing notes are kept; nothing is deleted.')) return
     setBusy('Restoring…')
     setMessage(null)
     try {
@@ -79,7 +79,7 @@ export function CloudStatus() {
             ? 'Checking storage…'
             : storage.persisted
               ? `Storage protected${storage.usage ? ` · ${mb(storage.usage)} used` : ''}`
-              : 'Storage evictable — install to Home Screen to protect it'}
+              : 'Storage evictable. Install to Home Screen to protect it.'}
         </span>
       </div>
       <div className="cloud-row">
@@ -166,7 +166,7 @@ export function CloudStatus() {
       {!syncEnabled ? (
         <div className="cloud-row">
           <span className="cloud-label dim">
-            Cloud backup off — set VITE_SUPABASE_URL to enable.
+            Cloud backup off. Set VITE_SUPABASE_URL to enable.
           </span>
         </div>
       ) : (

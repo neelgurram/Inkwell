@@ -3,6 +3,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import { recorder, seekBus } from '../audio/recorder'
 import { useUI } from '../state/store'
+import { Icon } from './Icon'
 
 const fmt = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -77,14 +78,19 @@ export function AudioBar({ noteId }: { noteId: string }) {
     <div className="audiobar">
       {isRecording ? (
         <>
-          <button className="rec on" onClick={stop} title="Stop recording">■</button>
+          <button className="rec on" onClick={stop} title="Stop recording" aria-label="Stop recording">
+            <Icon name="stop" size={14} />
+          </button>
           <span className="rec-time">
-            <span className="blink">●</span> {fmt(elapsed)}
+            <span className="blink" />
+            {fmt(elapsed)}
           </span>
           <span className="hint">Ink written now is timestamped to this recording.</span>
         </>
       ) : (
-        <button className="rec" onClick={start} title="Record audio synced to your notes">●</button>
+        <button className="rec" onClick={start} title="Record audio synced to your notes" aria-label="Start recording">
+          <Icon name="record" size={16} />
+        </button>
       )}
 
       {active && url && (
@@ -108,8 +114,9 @@ export function AudioBar({ noteId }: { noteId: string }) {
               else el.pause()
             }}
             title={isPlaying ? 'Pause' : 'Play recording'}
+            aria-label={isPlaying ? 'Pause' : 'Play recording'}
           >
-            {isPlaying ? '❚❚' : '▶'}
+            <Icon name={isPlaying ? 'pause' : 'play'} size={16} />
           </button>
           <input
             className="scrub"

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { history } from '../ink/history'
 import { HIGHLIGHT_COLORS, INK_COLORS, PEN_SIZES, useUI } from '../state/store'
 import { Icon, type IconName } from './Icon'
@@ -24,8 +24,30 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
     fingerDraws, setTouchMode,
   } = useUI()
   const [, force] = useState(0)
+  const toolsRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => history.subscribe(() => force(n => n + 1)), [])
+
+  /**
+   * The selection pill is one element behind the row rather than a background
+   * on the active button, so switching tools slides instead of blinking. It is
+   * positioned by measuring the active button and writing two custom
+   * properties, which keeps the animation to a transform: every tool button is
+   * the same width, so the width stops changing after the first measurement.
+   */
+  useLayoutEffect(() => {
+    const row = toolsRef.current
+    const active = row?.querySelector<HTMLElement>('.tool.on')
+    if (!row || !active) return
+    const place = () => {
+      row.style.setProperty('--pill-x', `${active.offsetLeft}px`)
+      row.style.setProperty('--pill-w', `${active.offsetWidth}px`)
+      row.style.setProperty('--pill-o', '1')
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [tool])
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -51,7 +73,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
 
   return (
     <div className="toolbar">
-      <div className="tools">
+      <div className="tools tools-pill" ref={toolsRef}>
         {TOOLS.map(t => (
           <button
             key={t.id}
@@ -133,7 +155,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
           title={
             fingerDraws
               ? 'Finger draws. Tap for stylus-only, so your palm scrolls instead.'
-              : 'Stylus only — fingers scroll and pinch. Tap to let your finger draw.'
+              : 'Stylus only. Fingers scroll and pinch; tap to let your finger draw.'
           }
           onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
         >

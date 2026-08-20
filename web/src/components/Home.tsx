@@ -7,8 +7,11 @@ import {
 import { useUI } from '../state/store'
 import { TEMPLATES, paintPaper } from '../templates'
 import { composePage } from '../pdf/compose'
+import { useReveal } from '../hooks/useReveal'
+import { InkwellMark, Wordmark } from '../brand/Logo'
 import { Icon } from './Icon'
 import { CloudStatus } from './CloudStatus'
+import type { ThemeMode } from '../state/theme'
 import type { Note, PageBackground } from '../types'
 
 const A4_RATIO = 1754 / 1240
@@ -70,14 +73,123 @@ function NoteThumb({ noteId }: { noteId: string }) {
     }
   }, [page?.id, page?.background, strokeCount])
 
+  // Until the page has been composed, hold its exact shape and shimmer, rather
+  // than collapsing the grid or spinning a disc over it.
   if (!url) return <div className="thumb-canvas thumb-empty" />
   return <img className="thumb-canvas" src={url} alt="" />
 }
 
+const THEMES: { id: ThemeMode; icon: 'sun' | 'monitor' | 'moon'; label: string }[] = [
+  { id: 'light', icon: 'sun', label: 'Light' },
+  { id: 'system', icon: 'monitor', label: 'Match the system' },
+  { id: 'dark', icon: 'moon', label: 'Dark' },
+]
+
+function ThemePicker() {
+  const { themeMode, setTheme } = useUI()
+  return (
+    <div className="theme-seg" role="group" aria-label="Appearance">
+      {THEMES.map(t => (
+        <button
+          key={t.id}
+          className={themeMode === t.id ? 'on' : ''}
+          title={t.label}
+          aria-label={t.label}
+          aria-pressed={themeMode === t.id}
+          onClick={() => setTheme(t.id)}
+        >
+          <Icon name={t.icon} size={16} />
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** A note tile. Each one reveals itself as it scrolls into view; `index` walks
+ *  the stagger so a grid cascades rather than snapping in as a block. */
+function NoteCard({
+  note, index, menuOpen, onMenu, onOpen,
+}: {
+  note: Note
+  index: number
+  menuOpen: boolean
+  onMenu: (id: string | null) => void
+  onOpen: (note: Note) => void
+}) {
+  const ref = useReveal<HTMLDivElement>()
+  return (
+    <div
+      ref={ref}
+      className="note-card"
+      data-reveal
+      style={{ '--i': Math.min(index, 12) } as React.CSSProperties}
+    >
+      <button className="note-open" onClick={() => onOpen(note)}>
+        <div className="thumb">
+          <NoteThumb noteId={note.id} />
+        </div>
+      </button>
+      <div className="note-foot">
+        <div className="note-info">
+          <div className="note-name" title={note.title}>{note.title}</div>
+          <div className="note-sub">{timeAgo(note.updatedAt)}</div>
+        </div>
+        <button
+          className="ghost-btn tiny"
+          title="More"
+          aria-label={`Actions for ${note.title}`}
+          onClick={e => {
+            e.stopPropagation()
+            onMenu(menuOpen ? null : note.id)
+          }}
+        >
+          <Icon name="more" size={16} />
+        </button>
+      </div>
+
+      {menuOpen && (
+        <div className="menu" onClick={e => e.stopPropagation()}>
+          <button
+            onClick={async () => {
+              const name = window.prompt('Rename note', note.title)
+              if (name?.trim()) await renameNote(note.id, name.trim())
+              onMenu(null)
+            }}
+          >
+            Rename
+          </button>
+          <button
+            onClick={async () => {
+              await duplicateNote(note.id)
+              onMenu(null)
+            }}
+          >
+            Duplicate
+          </button>
+          <button
+            className="danger"
+            onClick={async () => {
+              if (confirm(`Delete “${note.title}”? This cannot be undone.`)) {
+                await deleteNote(note.id)
+              }
+              onMenu(null)
+            }}
+          >
+            Delete
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function Home() {
-  const { setActiveNote, theme, setTheme } = useUI()
+  const { setActiveNote } = useUI()
   const [query, setQuery] = useState('')
   const [menuFor, setMenuFor] = useState<string | null>(null)
+  const startRef = useReveal<HTMLElement>()
+  const resumeRef = useReveal<HTMLElement>()
+  const vaultRef = useReveal<HTMLElement>()
 
   const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray(), []) ?? []
   const notebooks = useLiveQuery(() => db.notebooks.toArray(), []) ?? []
@@ -103,10 +215,15 @@ export function Home() {
 
   const open = (note: Note) => setActiveNote(note.id)
 
+  // The big tile writes on blank paper; the tray beside it holds the rest, so
+  // the common case is one click and the eight-way choice never blocks it.
+  const [blank, ...papers] = TEMPLATES
+  const latest = !query ? notes[0] : undefined
+
   return (
     <div className="home" onClick={() => setMenuFor(null)}>
       <header className="home-head">
-        <div className="wordmark">Inkwell</div>
+        <Wordmark />
         <div className="home-search">
           <Icon name="search" size={17} />
           <input
@@ -116,106 +233,113 @@ export function Home() {
             aria-label="Search notes"
           />
         </div>
-        <button
-          className="ghost-btn"
-          title={theme === 'dark' ? 'Switch to light' : 'Switch to dark'}
-          onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-        >
-          <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />
-        </button>
+        <ThemePicker />
       </header>
 
-      <section className="home-section">
-        <h2>New note</h2>
-        <div className="template-row">
-          {TEMPLATES.map(t => (
-            <button key={t.id} className="template" onClick={() => void start(t.id)} title={t.hint}>
-              <div className="thumb">
-                <TemplateThumb background={t.id} />
-              </div>
-              <div className="template-name">{t.name}</div>
+      <main className="home-body">
+        <section className="home-section" ref={startRef} data-reveal>
+          <div className="section-head">
+            <h2>Start writing</h2>
+            <span className="section-note">Pick the paper, or just start</span>
+          </div>
+          <div className="start">
+            <button className="start-primary" onClick={() => void start(blank.id)}>
+              <InkwellMark size={30} />
+              <span className="start-title">New note</span>
+              <span className="start-sub">
+                A blank sheet, your pen, and audio that lines up with what you wrote.
+              </span>
             </button>
-          ))}
-        </div>
-      </section>
+            <div className="papers">
+              {papers.map(t => (
+                <button key={t.id} className="paper" onClick={() => void start(t.id)} title={t.hint}>
+                  <div className="thumb">
+                    <TemplateThumb background={t.id} />
+                  </div>
+                  <span className="paper-name">{t.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
 
-      <section className="home-section">
-        <h2>
-          {query ? `Results (${filtered.length})` : 'Recent'}
-        </h2>
-
-        {!filtered.length && (
-          <p className="muted">
-            {query ? 'Nothing matches that.' : 'No notes yet — pick a paper above to start.'}
-          </p>
+        {latest && (
+          <section className="home-section" ref={resumeRef} data-reveal>
+            <div className="section-head">
+              <h2>Pick up where you left off</h2>
+            </div>
+            <button className="resume" onClick={() => open(latest)}>
+              <div className="thumb">
+                <NoteThumb noteId={latest.id} />
+              </div>
+              <span className="resume-info">
+                <span className="resume-title">{latest.title}</span>
+                <span className="resume-sub">Edited {timeAgo(latest.updatedAt)}</span>
+              </span>
+              <span className="resume-go">
+                Open
+                <i><Icon name="arrowRight" size={16} /></i>
+              </span>
+            </button>
+          </section>
         )}
 
-        <div className="note-grid">
-          {filtered.map(note => (
-            <div key={note.id} className="note-card">
-              <button className="note-open" onClick={() => open(note)}>
-                <div className="thumb">
-                  <NoteThumb noteId={note.id} />
-                </div>
-              </button>
-              <div className="note-foot">
-                <div className="note-info">
-                  <div className="note-name" title={note.title}>{note.title}</div>
-                  <div className="note-sub">{timeAgo(note.updatedAt)}</div>
-                </div>
-                <button
-                  className="ghost-btn tiny"
-                  title="More"
-                  onClick={e => {
-                    e.stopPropagation()
-                    setMenuFor(menuFor === note.id ? null : note.id)
-                  }}
-                >
-                  <Icon name="more" size={16} />
-                </button>
-              </div>
+        <section className="home-section">
+          <div className="section-head">
+            <h2>{query ? 'Results' : 'All notes'}</h2>
+            {!!filtered.length && (
+              <span className="section-note">
+                {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
+              </span>
+            )}
+          </div>
 
-              {menuFor === note.id && (
-                <div className="menu" onClick={e => e.stopPropagation()}>
-                  <button
-                    onClick={async () => {
-                      const name = window.prompt('Rename note', note.title)
-                      if (name?.trim()) await renameNote(note.id, name.trim())
-                      setMenuFor(null)
-                    }}
-                  >
-                    Rename
-                  </button>
-                  <button
-                    onClick={async () => {
-                      await duplicateNote(note.id)
-                      setMenuFor(null)
-                    }}
-                  >
-                    Duplicate
-                  </button>
-                  <button
-                    className="danger"
-                    onClick={async () => {
-                      if (confirm(`Delete “${note.title}”? This cannot be undone.`)) {
-                        await deleteNote(note.id)
-                      }
-                      setMenuFor(null)
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              )}
+          {filtered.length ? (
+            <div className="note-grid">
+              {filtered.map((note, i) => (
+                <NoteCard
+                  key={note.id}
+                  note={note}
+                  index={i}
+                  menuOpen={menuFor === note.id}
+                  onMenu={setMenuFor}
+                  onOpen={open}
+                />
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
+          ) : query ? (
+            <div className="blank-slate">
+              <InkwellMark size={34} />
+              <h3>Nothing matches “{query}”</h3>
+              <p>
+                Search covers titles, tags and anything transcribed. Handwriting has to be read
+                once before it can be found.
+              </p>
+            </div>
+          ) : (
+            <div className="blank-slate">
+              <InkwellMark size={34} />
+              <h3>Your desk is clear</h3>
+              <p>
+                Notes live on this device first and sync afterwards, so you can write on a plane
+                and still have it all later.
+              </p>
+              <button className="solid-btn" onClick={() => void start('blank')}>
+                Write your first note
+              </button>
+            </div>
+          )}
+        </section>
 
-      <section className="home-section storage-section">
-        <h2>Your notes are backed up</h2>
-        <CloudStatus />
-      </section>
+        <section className="home-section storage-section" ref={vaultRef} data-reveal>
+          <div className="section-head">
+            <h2>Backup</h2>
+          </div>
+          <div className="vault-card">
+            <CloudStatus />
+          </div>
+        </section>
+      </main>
     </div>
   )
 }

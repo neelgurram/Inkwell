@@ -25,7 +25,7 @@ export async function transcribeNote(
     const snapshot = await pageSnapshotDataUrl(pages[i].id, 0.85)
     if (!snapshot) continue
     const result = await api.transcribe([snapshot], note.title)
-    if (result.text.trim()) chunks.push(`— page ${i + 1} —\n${result.text.trim()}`)
+    if (result.text.trim()) chunks.push(`[page ${i + 1}]\n${result.text.trim()}`)
   }
   onProgress?.(pages.length, pages.length)
 
@@ -34,7 +34,7 @@ export async function transcribeNote(
     // Silently doing nothing reads as "the button is broken". Say what happened.
     throw new Error(
       pages.length
-        ? 'Nothing readable on these pages yet — write or import something first.'
+        ? 'Nothing readable on these pages yet. Write or import something first.'
         : 'This note has no pages.',
     )
   }
@@ -112,7 +112,7 @@ export async function semanticSearch(query: string, limit = 12): Promise<SearchH
 
 export async function generateFlashcards(noteId: string, count = 10) {
   const text = await noteText(noteId)
-  if (!text.trim()) throw new Error('Nothing to work from — transcribe the note first.')
+  if (!text.trim()) throw new Error('Nothing to work from. Transcribe the note first.')
   const { cards } = await api.flashcards(text, count)
   const now = Date.now()
   const rows = cards.map(c => ({
@@ -132,7 +132,7 @@ export async function generateFlashcards(noteId: string, count = 10) {
 export async function summarizeNote(noteId: string) {
   const note = await db.notes.get(noteId)
   const text = await noteText(noteId)
-  if (!text.trim()) throw new Error('Nothing to summarise — transcribe the note first.')
+  if (!text.trim()) throw new Error('Nothing to summarise. Transcribe the note first.')
   const result = await api.summarize(text, note?.title)
   await updateNote(noteId, { summary: result.text })
   return result
@@ -140,7 +140,7 @@ export async function summarizeNote(noteId: string) {
 
 export async function autoTagNote(noteId: string) {
   const text = await noteText(noteId)
-  if (!text.trim()) throw new Error('Nothing to tag — transcribe the note first.')
+  if (!text.trim()) throw new Error('Nothing to tag. Transcribe the note first.')
   const result = await api.autoTag(text)
   await updateNote(noteId, { tags: result.tags })
   return result

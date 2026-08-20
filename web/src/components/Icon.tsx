@@ -104,6 +104,15 @@ const paths: Record<string, JSX.Element> = {
   chevronLeft: <path d="M14.5 6l-6 6 6 6" />,
   chevronRight: <path d="M9.5 6l6 6-6 6" />,
   chevronDown: <path d="M6 9.5l6 6 6-6" />,
+  chevronUp: <path d="M6 14.5l6-6 6 6" />,
+  arrowRight: <path d="M4.5 12h14m0 0l-5-5m5 5l-5 5" />,
+  monitor: (
+    <>
+      <rect x="3.5" y="5" width="17" height="11.5" rx="2" />
+      <path d="M9 20h6M12 16.5V20" />
+    </>
+  ),
+  record: <circle cx="12" cy="12" r="5.5" fill="currentColor" stroke="none" />,
   play: <path d="M8 5.5l10 6.5-10 6.5z" />,
   pause: <path d="M9 5v14M15 5v14" />,
   stop: <rect x="6.5" y="6.5" width="11" height="11" rx="1.5" />,

@@ -4,6 +4,7 @@ import { db } from '../db/schema'
 import { seekBus } from '../audio/recorder'
 import { transcribeLecture } from '../ai/lecture'
 import { useUI } from '../state/store'
+import { Icon } from './Icon'
 
 const fmt = (ms: number) => {
   const total = Math.max(0, Math.floor(ms / 1000))
@@ -81,7 +82,14 @@ export function LecturePanel({ noteId }: { noteId: string }) {
     <div className="panel">
       <div className="panel-head">
         <h3>Lecture</h3>
-        <button onClick={() => setPanel('lecture')}>✕</button>
+        <button
+          className="ghost-btn tiny"
+          title="Close"
+          aria-label="Close panel"
+          onClick={() => setPanel('lecture')}
+        >
+          <Icon name="close" size={16} />
+        </button>
       </div>
 
       {!recordings.length && (
@@ -130,7 +138,8 @@ export function LecturePanel({ noteId }: { noteId: string }) {
                   <span className="seg-text">{seg.text}</span>
                   {ink > 0 && (
                     <span className="seg-ink" title={`${ink} stroke(s) written here`}>
-                      ✎{ink}
+                      <Icon name="pen" size={11} />
+                      {ink}
                     </span>
                   )}
                 </button>
