@@ -172,10 +172,16 @@ scrolling a 50-page document never mounts more than four pages.
 
 ## Deploying
 
-Vercel Hobby refuses any commit whose attributed authors are not all members of
-the account — including `Co-Authored-By:` trailers. An AI co-author trailer will
-block the build with *"the commit author does not have contributing access"*.
-Commits in this repo therefore carry no co-author trailer.
+Vercel Hobby refuses to build a commit unless every author attributed to it is
+a member of the account, and Hobby plans allow no collaborators. Two things
+trigger *"the commit author does not have contributing access"*:
+
+- an author email that is not the one on the Vercel account, and
+- a `Co-Authored-By:` trailer naming anyone else, including an AI.
+
+So commits here are authored by the Vercel account email and carry no co-author
+trailer. Check with `git log -1 --pretty='%an <%ae>'` before wondering why a
+deploy was refused.
 
 
 The repo is deployment-ready: `vercel.json` builds `web/` and serves the Express API from
