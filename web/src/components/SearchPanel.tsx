@@ -89,7 +89,7 @@ export function SearchPanel() {
         {hits.map(h => (
           <button
             key={h.note.id}
-            className="hit"
+            className="search-hit"
             onClick={() => {
               setActiveNote(h.note.id)
               // A transcript hit knows when it was said — land on that moment.

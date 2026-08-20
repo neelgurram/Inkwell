@@ -580,7 +580,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         style={{ width: cssWidth, height: cssHeight }}
       />
       <div
-        className="hit"
+        className="page-input"
         style={{ touchAction: fingerDraws && tool !== 'hand' ? 'none' : 'pan-x pan-y' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
