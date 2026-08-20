@@ -172,6 +172,12 @@ scrolling a 50-page document never mounts more than four pages.
 
 ## Deploying
 
+Vercel Hobby refuses any commit whose attributed authors are not all members of
+the account — including `Co-Authored-By:` trailers. An AI co-author trailer will
+block the build with *"the commit author does not have contributing access"*.
+Commits in this repo therefore carry no co-author trailer.
+
+
 The repo is deployment-ready: `vercel.json` builds `web/` and serves the Express API from
 `api/index.js` as a single function. Client build config lives in `web/.env.production`
 and is intentionally committed — the Supabase anon key and API token are shipped to every
