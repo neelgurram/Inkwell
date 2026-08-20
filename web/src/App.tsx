@@ -1,9 +1,10 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db/schema'
 import { ensureSeed } from './db/repo'
 import { useUI } from './state/store'
 import { applyTheme, watchSystemTheme } from './state/theme'
+import { onRouteChange, routeNoteId, syncUrl } from './state/router'
 import { Home } from './components/Home'
 import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
@@ -21,6 +22,37 @@ export default function App() {
     () => (activeNoteId ? db.notes.get(activeNoteId) : undefined),
     [activeNoteId],
   )
+
+  /**
+   * URL <-> state. Two one-way effects rather than one bidirectional one:
+   * each only acts when the two disagree, so they cannot ping-pong.
+   */
+
+  // URL -> state, including the initial load and every back/forward.
+  useEffect(() => {
+    const apply = async () => {
+      const id = routeNoteId()
+      // A stale or deleted id must not strand the app on a blank editor. Clear
+      // the URL too, or reloading keeps retrying a note that no longer exists.
+      if (id && (await db.notes.get(id))) {
+        useUI.getState().setActiveNote(id)
+      } else {
+        if (id) syncUrl(null, 'replace')
+        useUI.getState().goHome()
+      }
+    }
+    void apply()
+    return onRouteChange(() => void apply())
+  }, [])
+
+  // state -> URL. Replace on the very first paint so opening the app does not
+  // bury a phantom entry that back would land on.
+  const firstSync = useRef(true)
+  useEffect(() => {
+    const target = view === 'editor' ? activeNoteId : null
+    syncUrl(target, firstSync.current ? 'replace' : 'push')
+    firstSync.current = false
+  }, [view, activeNoteId])
 
   useEffect(() => {
     void ensureSeed()
