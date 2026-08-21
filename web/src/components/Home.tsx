@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import {
@@ -153,6 +154,19 @@ const THEMES: { id: ThemeMode; icon: 'sun' | 'monitor' | 'moon'; label: string }
 
 function ThemePicker() {
   const { themeMode, setTheme } = useUI()
+
+  /* Every surface repaints at once, which is harsh as a hard cut. Where the
+     browser supports it, hand the swap to a view transition and let it
+     cross-fade the document; flushSync is required because the transition
+     captures the DOM synchronously inside the callback. */
+  const pick = (mode: ThemeMode) => {
+    const start = document.startViewTransition?.bind(document)
+    if (!start || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      setTheme(mode)
+      return
+    }
+    start(() => flushSync(() => setTheme(mode)))
+  }
   return (
     <div className="theme-seg" role="group" aria-label="Appearance">
       {THEMES.map(t => (
@@ -162,7 +176,7 @@ function ThemePicker() {
           title={t.label}
           aria-label={t.label}
           aria-pressed={themeMode === t.id}
-          onClick={() => setTheme(t.id)}
+          onClick={() => pick(t.id)}
         >
           <Icon name={t.icon} size={16} />
         </button>
@@ -511,6 +525,14 @@ export function Home() {
             <div className="blank-slate">
               <InkwellMark size={34} />
               <h3>Your desk is clear</h3>
+              <svg className="flourish" width="180" height="26" viewBox="0 0 180 26" fill="none" aria-hidden="true">
+                <path
+                  d="M5 16c20 6 40 4 60-1s40-9 58-3 32 8 52 3"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                />
+              </svg>
               <p>
                 Notes live on this device first and sync afterwards, so you can write on a plane
                 and still have it all later.

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { history } from '../ink/history'
 import { HIGHLIGHT_COLORS, INK_COLORS, PEN_SIZES, useUI } from '../state/store'
 import { Icon, type IconName } from './Icon'
@@ -71,6 +71,14 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [setTool])
 
+  /* The wash has to grow from where the pointer landed, so the origin is
+     measured per press and written onto the button as a percentage. */
+  const inkFrom = (e: ReactPointerEvent<HTMLElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    e.currentTarget.style.setProperty('--ox', `${((e.clientX - r.left) / r.width) * 100}%`)
+    e.currentTarget.style.setProperty('--oy', `${((e.clientY - r.top) / r.height) * 100}%`)
+  }
+
   const colors = tool === 'highlighter' ? HIGHLIGHT_COLORS : INK_COLORS
   const activeColor = tool === 'highlighter' ? highlightColor : penColor
   const setColor = tool === 'highlighter' ? setHighlightColor : setPenColor
@@ -117,6 +125,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
               <button
                 key={s}
                 className={eraserSize === s ? 'size on' : 'size'}
+                onPointerDown={inkFrom}
                 onClick={() => setEraserSize(s)}
                 title={`Eraser ${s}px`}
               >
@@ -153,6 +162,7 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
                 <button
                   key={s}
                   className={penSize === s ? 'size on' : 'size'}
+                  onPointerDown={inkFrom}
                   onClick={() => setPenSize(s)}
                   title={`${s}px`}
                 >

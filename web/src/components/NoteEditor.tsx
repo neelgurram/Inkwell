@@ -34,7 +34,7 @@ function readImageSize(blob: Blob): Promise<{ w: number; h: number }> {
 export function NoteEditor({ noteId }: { noteId: string }) {
   const {
     activePageId, setActivePage, setPanel, panel, zoom, setZoom,
-    fingerDraws, setTouchMode, goHome,
+    fingerDraws, setTouchMode, isRecording, goHome,
   } = useUI()
   const note = useLiveQuery(() => db.notes.get(noteId), [noteId])
   const pages = useLiveQuery(() => db.pages.where('noteId').equals(noteId).sortBy('index'), [noteId]) ?? []
@@ -253,7 +253,7 @@ export function NoteEditor({ noteId }: { noteId: string }) {
               return (
                 <div
                   key={page.id}
-                  className="page-slot"
+                  className={`page-slot ${isRecording ? 'is-recording' : ''}`}
                   data-page-id={page.id}
                   style={{ width: page.width * zoom, height: page.height * zoom }}
                 >

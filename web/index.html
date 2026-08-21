@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- "default", not "black-translucent": translucent lets the web view run
+         under the iOS status bar, which put the clock on top of the logo, and
+         it also forces white status text that vanishes on the light theme.
+         viewport-fit=cover stays so the landscape notch insets still apply. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Inkwell" />
 
     <title>Inkwell</title>

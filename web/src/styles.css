@@ -125,6 +125,13 @@
   --t-contact: 90ms;
   --t-spread: 460ms;
 
+  /* iOS safe areas as tokens. env() cannot be overridden for testing, so every
+     edge reads these instead; setting --sat in devtools simulates a notch. */
+  --sat: env(safe-area-inset-top);
+  --sar: env(safe-area-inset-right);
+  --sab: env(safe-area-inset-bottom);
+  --sal: env(safe-area-inset-left);
+
   --z-sticky: 20;
   --z-island: 30;
   --z-panel: 40;
@@ -138,7 +145,14 @@
 
 * { box-sizing: border-box; }
 
-html, body, #root { height: 100%; margin: 0; overscroll-behavior: none; }
+html, body, #root {
+  height: 100%;
+  /* dvh, so an iPad's collapsing browser chrome cannot crop the audio bar off
+     the bottom of the app. The percentage above stays as the fallback. */
+  height: 100dvh;
+  margin: 0;
+  overscroll-behavior: none;
+}
 
 body {
   background: var(--bg);
@@ -289,6 +303,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   transition: transform var(--t-spread) var(--spread);
 }
 .nib-drop { opacity: 0; }
+
+/* The nib charges with ink once, on load. dasharray is the full slit length so
+   the stroke wipes downward from the breather hole to the point. */
+.nib-charge {
+  stroke-dasharray: 12.6;
+  stroke-dashoffset: 12.6;
+  animation: charge 900ms var(--spread) 220ms forwards;
+}
+@keyframes charge { to { stroke-dashoffset: 0; } }
 .lockup:hover .nib-body,
 .mark-btn:hover .nib-body { transform: rotate(-9deg); }
 .lockup:hover .nib-drop,
@@ -305,7 +328,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 32px;
+  padding: max(14px, var(--sat)) max(32px, var(--sar))
+           14px max(32px, var(--sal));
   background: var(--glass);
   backdrop-filter: saturate(1.6) blur(14px);
   -webkit-backdrop-filter: saturate(1.6) blur(14px);
@@ -347,7 +371,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .theme-seg button:hover { color: var(--fg-2); }
 .theme-seg button.on { background: var(--surface); color: var(--accent); }
 
-.home-body { max-width: 1240px; margin: 0 auto; padding: 0 32px 80px; }
+.home-body {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 max(32px, var(--sar)) 80px max(32px, var(--sal));
+}
 
 .home-section { padding-top: 46px; }
 .section-head {
@@ -577,6 +605,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   background: var(--surface-2);
 }
 .blank-slate .nib { opacity: .5; margin-bottom: 8px; }
+
+/* A pen flourish that signs itself once the empty state appears. It is the only
+   purely decorative mark in the app, and it earns the spot because an empty
+   library is the one screen with nothing else to look at. */
+.flourish { display: block; margin: 2px auto 0; color: var(--accent); opacity: .65; }
+.flourish path {
+  stroke-dasharray: 230;
+  stroke-dashoffset: 230;
+  animation: sign 1400ms var(--spread) 260ms forwards;
+}
+@keyframes sign { to { stroke-dashoffset: 0; } }
 .blank-slate h3 {
   margin: 0;
   font-family: var(--font-display);
@@ -613,7 +652,8 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 9px 14px;
+  padding: max(9px, var(--sat)) max(14px, var(--sar))
+           9px max(14px, var(--sal));
   background: var(--surface);
   border-bottom: 1px solid var(--line);
   flex: none;
@@ -718,10 +758,36 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 .swatch.custom input { position: absolute; inset: -8px; opacity: 0; cursor: pointer; }
 
-.size { width: 29px; height: 29px; padding: 0; border-radius: var(--r-xs); color: var(--fg-2); }
+.size {
+  position: relative;
+  overflow: hidden;
+  width: 29px; height: 29px; padding: 0;
+  border-radius: var(--r-xs);
+  color: var(--fg-2);
+}
 .size:hover { background: var(--surface-2); color: var(--fg); }
-.size.on { background: var(--accent-soft); color: var(--accent); }
-.size span { display: block; border-radius: 50%; background: currentColor; transition: transform var(--t-contact) var(--contact); }
+.size.on { color: var(--accent); }
+/* The wash grows from the exact point the pointer landed, which is what a nib
+   touching paper does. The origin is written per press by the pointer handler. */
+.size::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-soft);
+  transform: scale(0);
+  transform-origin: var(--ox, 50%) var(--oy, 50%);
+  opacity: 0;
+  transition: transform var(--t-contact) var(--contact), opacity var(--t-contact) var(--contact);
+  pointer-events: none;
+}
+.size.on::after { transform: scale(1); opacity: 1; }
+.size span {
+  position: relative;
+  z-index: 1;
+  display: block; border-radius: 50%; background: currentColor;
+  transition: transform var(--t-contact) var(--contact);
+}
 .size:hover span { transform: scale(1.15); }
 
 .zoom { display: flex; align-items: center; gap: 2px; }
@@ -787,6 +853,25 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   animation: settle var(--t-spread) var(--spread);
 }
 .page-active { box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; }
+
+/* Paper tooth. This is the one texture in the app and it is on the paper only,
+   not on the chrome: a sheet with no grain reads as a white rectangle. Kept at
+   3.5% and multiplied so it never competes with ink, and inert so it cannot
+   intercept a stroke. Delete this block to get a perfectly flat sheet back. */
+.page-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: .035;
+  mix-blend-mode: multiply;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+
+/* While the mic is live, every stroke is being timestamped against the audio.
+   The sheet says so, rather than leaving that state stranded in the toolbar. */
+.page-slot.is-recording { box-shadow: var(--lift-paper), 0 0 0 2px color-mix(in srgb, var(--danger) 55%, transparent); }
 .page canvas { position: absolute; inset: 0; display: block; border-radius: 4px; }
 .page canvas.live { pointer-events: none; }
 .page .page-input {
@@ -820,7 +905,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 .audiobar {
   display: flex; align-items: center; gap: 13px;
-  padding: 9px 16px;
+  padding: 9px max(16px, var(--sar)) 9px max(16px, var(--sal));
   border-top: 1px solid var(--line);
   background: var(--surface);
   flex-wrap: wrap;
@@ -1054,8 +1139,13 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 @media (max-width: 900px) {
   .rightbar { width: 306px; }
-  .home-head { padding: 12px 20px; }
-  .home-body { padding: 0 20px 64px; }
+  .home-head {
+    padding: max(12px, var(--sat)) max(20px, var(--sar))
+             12px max(20px, var(--sal));
+  }
+  .home-body {
+    padding: 0 max(20px, var(--sar)) 64px max(20px, var(--sal));
+  }
   .home-section { padding-top: 34px; }
 }
 
@@ -1077,7 +1167,21 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 
 @supports (-webkit-touch-callout: none) {
-  .audiobar { padding-bottom: max(9px, env(safe-area-inset-bottom)); }
+  .audiobar { padding-bottom: max(9px, var(--sab)); }
+  /* The home indicator sits over the end of the library, so give it room. */
+  .home-body { padding-bottom: calc(80px + var(--sab)); }
+  .rightbar { padding-bottom: var(--sab); }
+}
+
+/* ---------------------------------------------------- view transitions -- */
+
+/* Switching theme repaints every surface at once, which is jarring as a hard
+   cut. The browser cross-fades the whole document instead, on the spread curve
+   like everything else that arrives. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--t-spread);
+  animation-timing-function: var(--spread);
 }
 
 /* =================================================== reduced motion ==== */
@@ -1283,7 +1387,8 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   background: var(--danger);
   border-color: var(--danger);
   color: #fff;
-  animation: rec-ring 2s ease-out infinite;
+  /* Same pulse as the round record control, on the shared curve. */
+  animation: rec-ring 1.9s var(--spread) infinite;
 }
 .rec-btn.recording:hover { background: var(--danger); color: #fff; }
 
