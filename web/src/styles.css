@@ -1,22 +1,36 @@
 /* ============================================================================
    Inkwell — "Ink & Slate"
 
-   The design language is a drafting table: a cool graphite desk, one sheet of
-   real white paper as the brightest object on screen, and a single fountain-pen
-   ink colour carrying every piece of state. Chrome recedes, paper advances.
+   A drafting table: a cool graphite desk, one sheet of real white paper as the
+   brightest object on screen, and a single fountain-pen ink colour carrying
+   every piece of state. The chrome's job is to get out of the way of the page.
 
-   Two rules govern everything below.
+   Four rules govern everything below.
+
    1. The paper is never themed. Dark mode darkens the desk and the chrome; the
       page stays #ffffff, because ink drawn on a grey sheet exports wrong.
-   2. One accent, one grey family, one radius system. Deviating from any of the
-      three is what makes an interface look assembled rather than designed.
 
-   Radius system (fixed, do not improvise):
-      --r-xs  inner chips, swatches           --r-lg  cards, list surfaces
-      --r-sm  buttons, inputs, rows           --r-xl  outer shells
-      --r-md  menus, panels, inner cores      --r-pill  search, tags, primary CTA
-   Nested surfaces subtract their own padding from the parent radius so the
-   curves stay concentric.
+   2. One accent, one grey family, one radius scale.
+
+   3. ONE elevation cue per surface. A sheet of paper casts a shadow and has no
+      border. A panel of chrome has a border and casts no shadow. Something
+      floating above the page gets a shadow and no border. A border under a
+      diffuse shadow is two cues arguing, and it is what makes an interface look
+      like a stack of cards rather than a tool.
+
+   4. Motion has exactly two curves, and they are named after what they mean.
+        --contact / 90ms   ink is instant the moment the nib touches the paper.
+                           Zero ease-in, so a press is legible on frame one.
+                           For anything the user touches.
+        --spread  / 460ms  ink keeps soaking into the fibre long after. A long
+                           decelerating tail, no overshoot, because ink does not
+                           bounce. For anything that arrives.
+      If a new animation fits neither, it is the animation that is wrong.
+
+   Radius scale (fixed, do not improvise):
+      --r-xs  inner chips, swatches           --r-lg  sheets, floating islands
+      --r-sm  buttons, inputs, rows           --r-pill  search, tags, primary CTA
+      --r-md  menus, panels, inner cores
    ========================================================================== */
 
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
@@ -27,14 +41,14 @@
   color-scheme: light;
 
   --paper: #ffffff;
-  --desk: #d9dde3;          /* behind the pages: deeper than the chrome */
-  --bg: #e9ecf0;
+  --desk: #cdd3db;          /* behind the pages: deep enough that paper reads as paper */
+  --bg: #eaedf1;
   --surface: #ffffff;
-  --surface-2: #f2f4f7;
-  --surface-3: #e6e9ee;
+  --surface-2: #f1f3f7;
+  --surface-3: #e4e8ed;
 
-  --line: rgb(16 22 30 / .09);
-  --line-strong: rgb(16 22 30 / .17);
+  --line: rgb(16 22 30 / .10);
+  --line-strong: rgb(16 22 30 / .18);
 
   --fg: #10161c;
   --fg-2: #414c56;
@@ -43,8 +57,8 @@
   --accent: #0e7c6b;
   --accent-hi: #0a6154;
   --accent-ink: #ffffff;
-  --accent-soft: rgb(14 124 107 / .10);
-  --accent-ring: rgb(14 124 107 / .24);
+  --accent-soft: rgb(14 124 107 / .11);
+  --accent-ring: rgb(14 124 107 / .26);
 
   --danger: #bf3a2c;
   --danger-soft: rgb(191 58 44 / .10);
@@ -55,27 +69,24 @@
   --nib-b: #0b6455;
 
   /* Shadows carry the neutral's hue. Pure black over a cool grey reads as dirt. */
-  --shadow-1: 0 1px 2px rgb(19 28 40 / .06), 0 2px 5px rgb(19 28 40 / .05);
-  --shadow-2: 0 2px 4px rgb(19 28 40 / .05), 0 12px 26px -8px rgb(19 28 40 / .16);
-  --shadow-3: 0 4px 10px rgb(19 28 40 / .06), 0 28px 56px -14px rgb(19 28 40 / .24);
-  --shadow-paper: 0 1px 1px rgb(19 28 40 / .10), 0 10px 24px -6px rgb(19 28 40 / .20);
-  --inset-hi: inset 0 1px 0 rgb(255 255 255 / .9);
-  --glass: rgb(249 250 252 / .72);
-  --grain: .026;
+  --lift-2: 0 2px 5px rgb(19 28 40 / .07), 0 14px 30px -10px rgb(19 28 40 / .2);
+  --lift-3: 0 4px 10px rgb(19 28 40 / .08), 0 30px 60px -16px rgb(19 28 40 / .28);
+  --lift-paper: 0 1px 1px rgb(19 28 40 / .12), 0 8px 20px -6px rgb(19 28 40 / .22);
+  --glass: rgb(248 250 252 / .78);
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
   --paper: #ffffff;
-  --desk: #070a0e;
+  --desk: #05080b;
   --bg: #0d1117;
   --surface: #141a21;
   --surface-2: #1a222b;
   --surface-3: #212b35;
 
-  --line: rgb(255 255 255 / .08);
-  --line-strong: rgb(255 255 255 / .17);
+  --line: rgb(255 255 255 / .09);
+  --line-strong: rgb(255 255 255 / .18);
 
   --fg: #e7ebf0;
   --fg-2: #b3bdc9;
@@ -84,8 +95,8 @@
   --accent: #35c9ac;
   --accent-hi: #5fdcc3;
   --accent-ink: #04231e;
-  --accent-soft: rgb(53 201 172 / .13);
-  --accent-ring: rgb(53 201 172 / .28);
+  --accent-soft: rgb(53 201 172 / .14);
+  --accent-ring: rgb(53 201 172 / .3);
 
   --danger: #ff7f6d;
   --danger-soft: rgb(255 127 109 / .13);
@@ -95,34 +106,29 @@
   --nib-a: #45d9bb;
   --nib-b: #17907a;
 
-  --shadow-1: 0 1px 2px rgb(0 0 0 / .4), 0 2px 6px rgb(0 0 0 / .3);
-  --shadow-2: 0 2px 6px rgb(0 0 0 / .38), 0 14px 30px -8px rgb(0 0 0 / .5);
-  --shadow-3: 0 6px 14px rgb(0 0 0 / .4), 0 32px 64px -16px rgb(0 0 0 / .62);
-  --shadow-paper: 0 1px 2px rgb(0 0 0 / .5), 0 14px 34px -8px rgb(0 0 0 / .6);
-  --inset-hi: inset 0 1px 0 rgb(255 255 255 / .06);
-  --glass: rgb(16 21 28 / .72);
-  --grain: .04;
+  --lift-2: 0 2px 6px rgb(0 0 0 / .45), 0 16px 34px -10px rgb(0 0 0 / .55);
+  --lift-3: 0 6px 14px rgb(0 0 0 / .5), 0 34px 68px -18px rgb(0 0 0 / .7);
+  --lift-paper: 0 1px 3px rgb(0 0 0 / .6), 0 14px 34px -8px rgb(0 0 0 / .7);
+  --glass: rgb(15 20 27 / .78);
 }
 
 :root {
   --r-xs: 8px;
-  --r-sm: 11px;
-  --r-md: 15px;
-  --r-lg: 20px;
-  --r-xl: 26px;
+  --r-sm: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
   --r-pill: 999px;
 
-  /* One heavy curve for surfaces, one snappier one for controls. */
-  --ease: cubic-bezier(.32, .72, 0, 1);
-  --ease-out: cubic-bezier(.16, 1, .3, 1);
-  --t-fast: 130ms;
-  --t: 260ms;
-  --t-slow: 520ms;
+  /* The two curves. See rule 4 above. */
+  --contact: cubic-bezier(0, .55, .15, 1);
+  --spread: cubic-bezier(.22, 1, .36, 1);
+  --t-contact: 90ms;
+  --t-spread: 460ms;
 
   --z-sticky: 20;
+  --z-island: 30;
   --z-panel: 40;
   --z-menu: 60;
-  --z-grain: 100;
 
   --font: 'Plus Jakarta Sans Variable', ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', var(--font);
@@ -145,35 +151,28 @@ body {
   text-rendering: optimizeLegibility;
 }
 
-/* Film grain. Fixed and inert, so it never repaints with the scroller and never
-   swallows a pointer event over the canvas. */
-#root::after {
-  content: '';
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-grain);
-  pointer-events: none;
-  opacity: var(--grain);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
-}
-
 ::selection { background: var(--accent-ring); color: var(--fg); }
 
 .icon { flex: none; display: block; }
 
 /* ------------------------------------------------------------ motion --- */
 
-@keyframes rise { from { opacity: 0; transform: translate3d(0, 14px, 0); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes pop { from { opacity: 0; transform: scale(.94) translate3d(0, -6px, 0); } to { opacity: 1; transform: none; } }
-@keyframes slide-in { from { opacity: 0; transform: translate3d(22px, 0, 0); } to { opacity: 1; transform: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
-@keyframes shimmer { to { transform: translate3d(320%, 0, 0); } }
-@keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 var(--danger-soft); }
-  70% { box-shadow: 0 0 0 7px rgb(0 0 0 / 0); }
-  100% { box-shadow: 0 0 0 0 rgb(0 0 0 / 0); }
+
+/* A sheet drops the last few pixels onto the desk. */
+@keyframes settle {
+  from { opacity: 0; transform: translate3d(0, -10px, 0) scale(1.02); }
+  to { opacity: 1; transform: none; }
 }
+/* Ink rising through the sheet: a paper-coloured wash translating away, which
+   keeps the reveal on the compositor instead of repainting a mask each frame. */
+@keyframes develop { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -104%, 0); } }
+@keyframes arrive { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
+@keyframes island-in { from { opacity: 0; transform: translate3d(-50%, 10px, 0); } to { opacity: 1; transform: translate3d(-50%, 0, 0); } }
+@keyframes panel-in { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: none; } }
+@keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes shimmer { to { transform: translate3d(320%, 0, 0); } }
 @keyframes rec-ring {
   0% { box-shadow: 0 0 0 0 var(--danger-soft); }
   70% { box-shadow: 0 0 0 11px rgb(0 0 0 / 0); }
@@ -184,17 +183,6 @@ body {
   35% { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
   100% { opacity: 0; transform: translate3d(0, 7px, 0) scale(.55); }
 }
-
-/* Scroll-entry reveal, driven by hooks/useReveal. --i staggers siblings. */
-[data-reveal] {
-  opacity: 0;
-  transform: translate3d(0, 16px, 0);
-  transition:
-    opacity var(--t-slow) var(--ease-out),
-    transform var(--t-slow) var(--ease-out);
-  transition-delay: calc(var(--i, 0) * 45ms);
-}
-[data-reveal].is-in { opacity: 1; transform: none; }
 
 /* --------------------------------------------------------- controls --- */
 
@@ -213,14 +201,15 @@ button {
   gap: 8px;
   letter-spacing: -.008em;
   transition:
-    background var(--t-fast) var(--ease-out),
-    border-color var(--t-fast) var(--ease-out),
-    color var(--t-fast) var(--ease-out),
-    box-shadow var(--t-fast) var(--ease-out),
-    transform var(--t-fast) var(--ease-out);
+    background var(--t-contact) var(--contact),
+    border-color var(--t-contact) var(--contact),
+    color var(--t-contact) var(--contact),
+    box-shadow var(--t-contact) var(--contact),
+    transform var(--t-contact) var(--contact);
 }
-button:active:not(:disabled) { transform: scale(.975); }
+button:active:not(:disabled) { transform: scale(.97); }
 button:disabled { opacity: .38; cursor: default; }
+/* outline is replaced, never merely removed. */
 button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ring); }
 
 .ghost-btn { color: var(--fg-2); padding: 9px; border-radius: var(--r-sm); }
@@ -234,9 +223,8 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 
   font-weight: 600;
   border-radius: var(--r-pill);
   padding: 10px 18px;
-  box-shadow: var(--shadow-1);
 }
-.solid-btn:hover:not(:disabled) { background: var(--accent-hi); box-shadow: var(--shadow-2); }
+.solid-btn:hover:not(:disabled) { background: var(--accent-hi); }
 
 .quiet-btn { border-color: var(--line); color: var(--fg-2); background: var(--surface); }
 .quiet-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
@@ -248,7 +236,7 @@ input, select, textarea {
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
   padding: 9px 12px;
-  transition: border-color var(--t-fast) var(--ease-out), box-shadow var(--t-fast) var(--ease-out);
+  transition: border-color var(--t-contact) var(--contact), box-shadow var(--t-contact) var(--contact);
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: none;
@@ -296,21 +284,17 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .nib { overflow: visible; }
 .nib-body {
   transform-origin: 16px 30px;
-  transition: transform var(--t-slow) var(--ease);
+  transition: transform var(--t-spread) var(--spread);
 }
 .nib-drop { opacity: 0; }
-.lockup:hover .nib-body { transform: rotate(-9deg); }
-.lockup:hover .nib-drop { animation: drip 900ms var(--ease-out); }
+.lockup:hover .nib-body,
+.mark-btn:hover .nib-body { transform: rotate(-9deg); }
+.lockup:hover .nib-drop,
+.mark-btn:hover .nib-drop { animation: drip 900ms var(--spread); }
 
 /* ============================================================== home ==== */
 
-.home {
-  height: 100%;
-  overflow: auto;
-  background:
-    radial-gradient(120% 62% at 84% -10%, var(--accent-soft), transparent 60%),
-    var(--bg);
-}
+.home { height: 100%; overflow: auto; background: var(--bg); }
 
 .home-head {
   position: sticky;
@@ -319,17 +303,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 14px 30px;
+  padding: 14px 32px;
   background: var(--glass);
-  backdrop-filter: saturate(1.7) blur(16px);
-  -webkit-backdrop-filter: saturate(1.7) blur(16px);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
   border-bottom: 1px solid var(--line);
-  animation: fade var(--t-slow) var(--ease-out) both;
 }
 
 .home-search {
   flex: 1;
-  max-width: 420px;
+  max-width: 400px;
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -339,18 +322,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border: 1px solid var(--line);
   border-radius: var(--r-pill);
   color: var(--fg-3);
-  box-shadow: var(--inset-hi);
-  transition: border-color var(--t) var(--ease-out), box-shadow var(--t) var(--ease-out);
+  transition: border-color var(--t-spread) var(--spread), box-shadow var(--t-spread) var(--spread);
 }
-.home-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: var(--inset-hi), 0 0 0 3px var(--accent-ring);
-}
+.home-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-ring); }
 .home-search input { border: none; background: none; padding: 10px 0; flex: 1; min-width: 0; }
+/* The ring lives on the pill, so the inner field must not draw a second one. */
 .home-search input:focus-visible { outline: none; box-shadow: none; }
 
-/* Theme picker is a three-way segment, not a sun/moon flip: the store already
-   models "follow the system" and a two-state toggle cannot express that. */
+/* Three-way, not a sun/moon flip: the store models "follow the system" and a
+   two-state toggle cannot express that. */
 .theme-seg {
   display: flex;
   gap: 2px;
@@ -361,15 +341,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .theme-seg button { padding: 6px; border-radius: var(--r-pill); color: var(--fg-3); }
 .theme-seg button:hover { color: var(--fg-2); }
-.theme-seg button.on {
-  background: var(--surface);
-  color: var(--accent);
-  box-shadow: var(--shadow-1);
-}
+.theme-seg button.on { background: var(--surface); color: var(--accent); }
 
-.home-body { max-width: 1320px; margin: 0 auto; padding: 0 30px 76px; }
+.home-body { max-width: 1240px; margin: 0 auto; padding: 0 32px 80px; }
 
-.home-section { padding-top: 44px; }
+.home-section { padding-top: 46px; }
 .section-head {
   display: flex;
   align-items: baseline;
@@ -386,19 +362,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .section-note { color: var(--fg-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 
-/* ---------------------------------------------------- start (bento) --- */
+/* --------------------------------------------------------- start ----- */
 
-/* Double bezel: an outer tray holding an inner plate, radii concentric. */
-.start {
-  display: grid;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.65fr);
-  gap: 14px;
-  padding: 8px;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-xl);
-  box-shadow: var(--inset-hi);
-}
+/* No tray, no card around the cards. The primary action and the paper choices
+   sit directly on the page and are separated by space, not by a border. */
+.start { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 34px; align-items: start; }
 
 .start-primary {
   position: relative;
@@ -407,58 +375,61 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  gap: 6px;
-  min-height: 232px;
-  padding: 26px;
+  gap: 7px;
+  min-height: 214px;
+  padding: 24px;
   text-align: left;
-  border-radius: calc(var(--r-xl) - 8px);
-  border: 1px solid var(--line);
-  color: var(--fg);
-  background:
-    radial-gradient(150% 100% at 100% 0%, var(--accent-soft), transparent 58%),
-    var(--surface);
-  box-shadow: var(--shadow-1), var(--inset-hi);
+  border: none;
+  border-radius: var(--r-lg);
+  color: var(--accent-ink);
+  background: linear-gradient(158deg, var(--nib-a), var(--accent-hi));
+  box-shadow: var(--lift-2);
 }
-.start-primary:hover { box-shadow: var(--shadow-2), var(--inset-hi); }
+.start-primary:hover { box-shadow: var(--lift-3); }
 .start-primary:active:not(:disabled) { transform: scale(.99); }
-.start-primary .nib {
-  position: absolute;
-  top: 24px;
-  left: 26px;
-  transition: transform var(--t-slow) var(--ease);
-}
+.start-primary .nib { position: absolute; top: 22px; left: 24px; transition: transform var(--t-spread) var(--spread); }
 .start-primary:hover .nib { transform: translate3d(0, -3px, 0) rotate(-8deg); }
 .start-title {
   font-family: var(--font-display);
-  font-size: 26px;
+  font-size: 25px;
   font-weight: 600;
   letter-spacing: -.032em;
   line-height: 1.1;
 }
-.start-sub { color: var(--fg-2); font-size: 13.5px; font-weight: 400; max-width: 30ch; }
+.start-sub { font-size: 13.5px; font-weight: 400; max-width: 28ch; opacity: .82; }
 
-.papers {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 12px;
-  align-content: start;
-}
+.papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 14px; }
 .paper { padding: 0; flex-direction: column; gap: 9px; align-items: stretch; border-radius: var(--r-md); }
-.paper .thumb { transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease); }
-.paper:hover .thumb { transform: translate3d(0, -4px, 0); box-shadow: var(--shadow-2); }
+.paper .thumb { transition: transform var(--t-spread) var(--spread), box-shadow var(--t-spread) var(--spread); }
+.paper:hover .thumb { transform: translate3d(0, -4px, 0); box-shadow: var(--lift-2); }
 .paper:active .thumb { transform: translate3d(0, -1px, 0); }
 .paper-name { font-size: 12.5px; font-weight: 500; color: var(--fg-2); text-align: center; }
 .paper:hover .paper-name { color: var(--fg); }
 
+/* A sheet of paper. Shadow only: paper does not have an outline. */
 .thumb {
+  position: relative;
   aspect-ratio: 1240 / 1754;
   background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--r-xs);
+  border-radius: 4px;
   overflow: hidden;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--lift-paper);
 }
 .thumb-canvas { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
+
+/* Moment 2 — develop. The wash sits over the sheet and slides off the top the
+   moment a real render replaces the placeholder. :has() fires on the img
+   arriving, so this needs no JS and no observer. */
+.thumb::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  background: linear-gradient(to top, var(--paper) 40%, rgb(255 255 255 / 0) 76%);
+  transform: translate3d(0, -104%, 0);
+  pointer-events: none;
+}
+.thumb:has(img)::after { animation: develop var(--t-spread) var(--spread); }
+.thumb:has(img) .thumb-canvas { animation: arrive var(--t-spread) var(--spread); }
 
 /* Loading state matches the shape of what is arriving, rather than a spinner. */
 .thumb-empty { position: relative; overflow: hidden; background: var(--paper); }
@@ -469,31 +440,29 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   width: 40%;
   background: linear-gradient(90deg, transparent, rgb(16 22 30 / .07), transparent);
   transform: translate3d(-120%, 0, 0);
-  animation: shimmer 1.6s var(--ease-out) infinite;
+  animation: shimmer 1.6s var(--spread) infinite;
 }
 
 /* --------------------------------------------------------- continue --- */
 
 .resume {
   display: grid;
-  grid-template-columns: 108px minmax(0, 1fr) auto;
+  grid-template-columns: 96px minmax(0, 1fr) auto;
   align-items: center;
   gap: 22px;
   width: 100%;
-  padding: 14px;
+  padding: 16px;
   text-align: left;
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1), var(--inset-hi);
 }
-.resume:hover { box-shadow: var(--shadow-2), var(--inset-hi); border-color: var(--line-strong); }
-.resume .thumb { border-radius: calc(var(--r-lg) - 14px); }
+.resume:hover { border-color: var(--line-strong); background: var(--surface-2); }
 .resume-info { display: block; min-width: 0; }
 .resume-title {
   display: block;
   font-family: var(--font-display);
-  font-size: 22px;
+  font-size: 21px;
   font-weight: 600;
   letter-spacing: -.03em;
   line-height: 1.15;
@@ -503,7 +472,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .resume-sub { display: block; color: var(--fg-3); font-size: 13px; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
-/* Button-in-button: the arrow sits in its own well and drifts on hover. */
+/* The arrow gets its own well and drifts on hover. */
 .resume-go {
   display: flex;
   align-items: center;
@@ -523,24 +492,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border-radius: var(--r-pill);
   background: var(--accent);
   color: var(--accent-ink);
-  transition: transform var(--t) var(--ease);
+  transition: transform var(--t-spread) var(--spread);
 }
 .resume:hover .resume-go i { transform: translate3d(3px, 0, 0); }
 
 /* ------------------------------------------------------------ notes --- */
 
-.note-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-  gap: 22px 20px;
-}
+.note-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(166px, 1fr)); gap: 26px 20px; }
 .note-card { position: relative; }
-.note-open { padding: 0; width: 100%; display: block; border-radius: var(--r-xs); }
-.note-open .thumb { transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease); }
-.note-card:hover .thumb { transform: translate3d(0, -5px, 0); box-shadow: var(--shadow-3); }
+.note-open { padding: 0; width: 100%; display: block; border-radius: 4px; }
+.note-open .thumb { transition: transform var(--t-spread) var(--spread), box-shadow var(--t-spread) var(--spread); }
+.note-card:hover .thumb { transform: translate3d(0, -5px, 0); box-shadow: var(--lift-3); }
 .note-open:active .thumb { transform: translate3d(0, -1px, 0); }
 
-.note-foot { display: flex; align-items: flex-start; gap: 6px; margin-top: 11px; }
+.note-foot { display: flex; align-items: flex-start; gap: 6px; margin-top: 12px; }
 .note-info { flex: 1; min-width: 0; }
 .note-name {
   font-size: 14px;
@@ -551,10 +516,11 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   white-space: nowrap;
 }
 .note-sub { font-size: 12px; color: var(--fg-3); font-variant-numeric: tabular-nums; }
-.note-card .ghost-btn.tiny { opacity: 0; transition: opacity var(--t-fast) var(--ease-out); }
+.note-card .ghost-btn.tiny { opacity: 0; transition: opacity var(--t-contact) var(--contact); }
 .note-card:hover .ghost-btn.tiny,
 .note-card:focus-within .ghost-btn.tiny { opacity: 1; }
 
+/* Floating: shadow, no border. */
 .menu {
   position: absolute;
   right: 0;
@@ -563,13 +529,12 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   min-width: 156px;
   padding: 5px;
   background: var(--surface);
-  border: 1px solid var(--line);
   border-radius: var(--r-md);
-  box-shadow: var(--shadow-3);
+  box-shadow: var(--lift-3);
   display: flex;
   flex-direction: column;
   transform-origin: top right;
-  animation: pop var(--t) var(--ease-out) both;
+  animation: pop var(--t-contact) var(--contact);
 }
 .menu button { justify-content: flex-start; padding: 9px 11px; font-size: 13.5px; border-radius: var(--r-xs); }
 .menu button:hover { background: var(--surface-2); }
@@ -583,9 +548,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   place-items: center;
   gap: 6px;
   text-align: center;
-  padding: 62px 24px 68px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--r-xl);
+  padding: 60px 24px 66px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
   background: var(--surface-2);
 }
 .blank-slate .nib { opacity: .5; margin-bottom: 8px; }
@@ -600,19 +565,6 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .blank-slate .solid-btn { margin-top: 14px; }
 
 .storage-section { max-width: 560px; }
-.vault-card {
-  padding: 7px;
-  background: var(--surface-3);
-  border: 1px solid var(--line);
-  border-radius: var(--r-xl);
-  box-shadow: var(--inset-hi);
-}
-.vault-card .cloud {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: calc(var(--r-xl) - 7px);
-  padding: 16px;
-}
 
 /* ============================================================ editor ==== */
 
@@ -621,17 +573,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 main { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
+/* The positioned box the island and the status pill float inside. */
+.canvas-area { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+
 .empty-state { display: grid; place-items: center; height: 100%; color: var(--fg-3); }
 
 .editor-head {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 11px 16px;
+  padding: 9px 14px;
   background: var(--surface);
   border-bottom: 1px solid var(--line);
-  animation: fade var(--t) var(--ease-out) both;
+  flex: none;
 }
+.mark-btn { padding: 7px; }
 .title {
   flex: 1;
   min-width: 0;
@@ -641,30 +597,41 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   letter-spacing: -.024em;
   background: none;
   border: 1px solid transparent;
-  padding: 7px 10px;
+  padding: 6px 10px;
   border-radius: var(--r-sm);
 }
 .title:hover { background: var(--surface-2); }
 .head-actions { display: flex; gap: 2px; align-items: center; }
 
-/* The mark is the way back to the library, so it gets the same tilt-and-drip
-   it has in the header lockup. */
-.mark-btn { padding: 7px; }
-.mark-btn:hover .nib-body { transform: rotate(-9deg); }
-.mark-btn:hover .nib-drop { animation: drip 900ms var(--ease-out); }
+/* -------------------------------------------------------- the island -- */
 
+/* The tools are an object resting on the desk, not a band of chrome bolted to
+   the top of the window. Pages scroll underneath, so the sheet keeps the full
+   height of the viewport and the interface stops competing with the page. */
 .toolbar {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-island);
+  max-width: calc(100% - 28px);
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 9px 16px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  gap: 10px;
+  padding: 7px 10px;
+  background: var(--glass);
+  backdrop-filter: saturate(1.7) blur(16px);
+  -webkit-backdrop-filter: saturate(1.7) blur(16px);
+  border-radius: var(--r-lg);
+  box-shadow: var(--lift-3);
   flex-wrap: wrap;
+  justify-content: center;
+  animation: island-in var(--t-spread) var(--spread);
 }
 
-/* Sliding selection pill. Every tool button is the same width, so once the
-   width has been measured only the transform actually animates. */
+/* Moment 1 — ink from contact. One pill behind the row rather than a background
+   on the active button, so switching tools slides instead of blinking. Every
+   tool button is the same width, so only the transform actually animates. */
 .tools { position: relative; display: flex; gap: 2px; }
 .tools-pill::before {
   content: '';
@@ -677,9 +644,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   background: var(--accent-soft);
   opacity: var(--pill-o, 0);
   transform: translate3d(var(--pill-x, 0), 0, 0);
-  transition:
-    transform var(--t) var(--ease),
-    opacity var(--t-fast) var(--ease-out);
+  transition: transform var(--t-contact) var(--contact), opacity var(--t-contact) var(--contact);
   pointer-events: none;
 }
 .tool {
@@ -687,29 +652,26 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   padding: 9px;
   color: var(--fg-2);
   border-radius: var(--r-sm);
-  transition: color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
+  transition: color var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
 }
 .tool:hover:not(:disabled):not(.on) { background: var(--surface-2); color: var(--fg); }
 .tool.on { background: var(--accent-soft); color: var(--accent); }
 /* In the tool row the sliding pill already paints the selection, so the button
-   itself must stay transparent or the highlight doubles up. */
+   itself stays transparent or the highlight doubles up. */
 .tools-pill .tool.on { background: transparent; }
 
-.divider { width: 1px; align-self: stretch; margin: 3px 1px; background: var(--line); }
+.divider { width: 1px; align-self: stretch; margin: 4px 1px; background: var(--line); }
 
 .swatches, .sizes { display: flex; gap: 6px; align-items: center; }
 .swatch {
   width: 21px; height: 21px; padding: 0;
   border-radius: 50%;
-  border: 1px solid rgb(16 22 30 / .16);
+  border: 1px solid rgb(16 22 30 / .18);
   position: relative;
-  transition: transform var(--t) var(--ease), box-shadow var(--t-fast) var(--ease-out);
+  transition: transform var(--t-contact) var(--contact), box-shadow var(--t-contact) var(--contact);
 }
 .swatch:hover { transform: scale(1.14); }
-.swatch.on {
-  transform: scale(1.1);
-  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
-}
+.swatch.on { transform: scale(1.1); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .swatch.custom {
   overflow: hidden;
   background: conic-gradient(#e03131, #f08c00, #2f9e44, #0c8599, #2f6fed, #9c36b5, #e03131);
@@ -719,29 +681,33 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .size { width: 29px; height: 29px; padding: 0; border-radius: var(--r-xs); color: var(--fg-2); }
 .size:hover { background: var(--surface-2); color: var(--fg); }
 .size.on { background: var(--accent-soft); color: var(--accent); }
-.size span { display: block; border-radius: 50%; background: currentColor; transition: transform var(--t) var(--ease); }
+.size span { display: block; border-radius: 50%; background: currentColor; transition: transform var(--t-contact) var(--contact); }
 .size:hover span { transform: scale(1.15); }
 
-.zoom { display: flex; align-items: center; gap: 2px; margin-left: auto; }
+.zoom { display: flex; align-items: center; gap: 2px; }
 .zoom-value {
-  min-width: 52px; text-align: center;
+  min-width: 50px;
+  padding: 6px 0;
   font-size: 12.5px; font-weight: 600; color: var(--fg-3);
   font-variant-numeric: tabular-nums;
-  cursor: pointer;
   border-radius: var(--r-xs);
-  padding: 4px 0;
-  transition: color var(--t-fast) var(--ease-out), background var(--t-fast) var(--ease-out);
 }
 .zoom-value:hover { color: var(--fg); background: var(--surface-2); }
 
 .status {
-  padding: 8px 18px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-island);
+  padding: 8px 16px;
+  background: var(--accent);
+  color: var(--accent-ink);
   font-size: 13px;
   font-weight: 500;
-  border-bottom: 1px solid var(--line);
-  animation: rise var(--t) var(--ease-out) both;
+  border-radius: var(--r-pill);
+  box-shadow: var(--lift-2);
+  animation: arrive var(--t-spread) var(--spread);
 }
 
 /* ------------------------------------------------------------ pages --- */
@@ -750,37 +716,41 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   flex: 1;
   overflow: auto;
   background: var(--desk);
-  padding: 30px 0 80px;
+  /* Room for the island to float over, plus air under the last page. */
+  padding: 86px 0 96px;
   -webkit-overflow-scrolling: touch;
 }
-.pages { margin: 0 auto; display: flex; flex-direction: column; gap: 28px; }
+.pages { margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
 
+/* Paper: shadow, never a border. */
 .page-slot {
   position: relative;
   background: var(--paper);
-  border-radius: 5px;
-  box-shadow: var(--shadow-paper);
+  border-radius: 4px;
+  box-shadow: var(--lift-paper);
   flex: none;
   contain: strict;
 }
 .page-skeleton {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  color: rgb(16 22 30 / .15);
+  color: rgb(16 22 30 / .14);
   font-family: var(--font-display);
   font-size: 44px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
+/* Moment 3 — settle. The page lands rather than fading in, which says the real
+   render arrived and the skeleton is gone. */
 .page {
   position: absolute; inset: 0;
   background: var(--paper);
-  border-radius: 5px;
-  animation: fade var(--t) var(--ease-out) both;
+  border-radius: 4px;
+  animation: settle var(--t-spread) var(--spread);
 }
-.page-active { box-shadow: 0 0 0 2px var(--accent); border-radius: 5px; }
-.page canvas { position: absolute; inset: 0; display: block; border-radius: 5px; }
+.page-active { box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; }
+.page canvas { position: absolute; inset: 0; display: block; border-radius: 4px; }
 .page canvas.live { pointer-events: none; }
 .page .page-input {
   position: absolute;
@@ -795,6 +765,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 .textbox { position: absolute; z-index: 3; line-height: 1.35; }
 .textbox .content { outline: none; min-height: 1em; white-space: pre-wrap; word-break: break-word; }
+/* The ring is the focus indicator for this contenteditable. */
 .textbox .content[contenteditable='true'] {
   box-shadow: 0 0 0 2px var(--accent);
   border-radius: 4px;
@@ -803,7 +774,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .textbox .drag {
   position: absolute; left: -14px; top: 0; width: 12px; height: 100%;
   cursor: move; border-radius: 3px;
-  transition: background var(--t-fast) var(--ease-out);
+  transition: background var(--t-contact) var(--contact);
 }
 .textbox:hover .drag { background: color-mix(in srgb, var(--accent) 55%, transparent); }
 .textbox.sel { box-shadow: 0 0 0 2px #f0a020; }
@@ -812,13 +783,14 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 .audiobar {
   display: flex; align-items: center; gap: 13px;
-  padding: 10px 18px;
+  padding: 9px 16px;
   border-top: 1px solid var(--line);
   background: var(--surface);
   flex-wrap: wrap;
+  flex: none;
 }
 .rec {
-  width: 36px; height: 36px; padding: 0;
+  width: 34px; height: 34px; padding: 0;
   border-radius: 50%;
   color: var(--danger);
   border: 1px solid var(--line);
@@ -829,10 +801,11 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   background: var(--danger);
   color: #fff;
   border-color: var(--danger);
-  animation: rec-ring 1.9s var(--ease-out) infinite;
+  /* The only loop that survives: it reports live state, it does not decorate. */
+  animation: rec-ring 1.9s var(--spread) infinite;
 }
 .play {
-  width: 36px; height: 36px; padding: 0;
+  width: 34px; height: 34px; padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line);
   color: var(--fg-2);
@@ -846,12 +819,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   font-size: 13px;
   font-weight: 500;
 }
-.blink {
-  width: 7px; height: 7px; flex: none;
-  border-radius: 50%;
-  background: var(--danger);
-  animation: pulse-ring 1.6s var(--ease-out) infinite;
-}
+.blink { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--danger); }
 .scrub { flex: 1; min-width: 150px; accent-color: var(--accent); padding: 0; border: none; background: none; }
 .hint { color: var(--fg-3); font-size: 12.5px; }
 .replay {
@@ -867,12 +835,12 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 /* =========================================================== panels ==== */
 
 .rightbar {
-  width: 348px;
+  width: 340px;
   border-left: 1px solid var(--line);
   background: var(--surface);
   overflow: auto;
   z-index: var(--z-panel);
-  animation: slide-in var(--t) var(--ease) both;
+  animation: panel-in var(--t-spread) var(--spread);
 }
 .panel { padding: 18px; display: flex; flex-direction: column; gap: 15px; }
 .panel-head { display: flex; align-items: center; justify-content: space-between; }
@@ -898,7 +866,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .seg { display: flex; background: var(--surface-3); border-radius: var(--r-sm); padding: 3px; gap: 3px; }
 .seg button { flex: 1; padding: 7px; font-size: 13.5px; color: var(--fg-3); border-radius: calc(var(--r-sm) - 3px); }
 .seg button:hover { color: var(--fg-2); }
-.seg button.on { background: var(--surface); color: var(--fg); box-shadow: var(--shadow-1); }
+.seg button.on { background: var(--surface); color: var(--fg); }
 
 .ai-actions { display: grid; gap: 7px; }
 .ai-actions button { justify-content: flex-start; border: 1px solid var(--line); color: var(--fg-2); }
@@ -942,23 +910,25 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .search-hit .hit-snippet { color: var(--fg-2); font-size: 12.5px; margin-top: 5px; line-height: 1.5; }
 
 .card {
+  display: block;
+  width: 100%;
+  text-align: left;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--r-lg);
   padding: 20px;
   min-height: 156px;
   cursor: pointer;
-  box-shadow: var(--inset-hi);
-  transition: transform var(--t) var(--ease), box-shadow var(--t) var(--ease);
+  transition: border-color var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
 }
-.card:hover { transform: translate3d(0, -2px, 0); box-shadow: var(--shadow-2), var(--inset-hi); }
+.card:hover { border-color: var(--line-strong); background: var(--surface-3); }
 .card-front { font-weight: 600; margin-bottom: 13px; letter-spacing: -.014em; }
 .card-back {
   border-top: 1px solid var(--line);
   padding-top: 13px;
   color: var(--fg-2);
   font-size: 14px;
-  animation: fade var(--t) var(--ease-out) both;
+  animation: fade var(--t-contact) var(--contact);
 }
 .card-actions { display: flex; gap: 8px; }
 .card-actions button { flex: 1; border: 1px solid var(--line); color: var(--fg-2); }
@@ -978,7 +948,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .page-row {
   display: flex; align-items: center; gap: 6px;
   padding: 4px; border-radius: var(--r-xs);
-  transition: background var(--t-fast) var(--ease-out);
+  transition: background var(--t-contact) var(--contact);
 }
 .page-row:hover { background: var(--surface-2); }
 .page-row.on { background: var(--accent-soft); }
@@ -1004,6 +974,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   align-items: start; text-align: left;
   font-size: 13px; line-height: 1.55; padding: 8px 9px;
   border-radius: var(--r-xs);
+  transition: background var(--t-contact) var(--contact);
 }
 .segment:hover { background: var(--surface-3); }
 .segment.on { background: var(--accent-soft); }
@@ -1039,13 +1010,13 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* ======================================================= responsive ==== */
 
-@media (max-width: 1040px) {
-  .start { grid-template-columns: 1fr; }
-  .start-primary { min-height: 176px; }
+@media (max-width: 1080px) {
+  .start { grid-template-columns: 1fr; gap: 26px; }
+  .start-primary { min-height: 160px; }
 }
 
 @media (max-width: 900px) {
-  .rightbar { width: 308px; }
+  .rightbar { width: 306px; }
   .home-head { padding: 12px 20px; }
   .home-body { padding: 0 20px 64px; }
   .home-section { padding-top: 34px; }
@@ -1056,29 +1027,33 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   .rightbar {
     position: absolute; right: 0; top: 0;
     height: 100%; width: min(330px, 90vw);
-    box-shadow: var(--shadow-3);
+    box-shadow: var(--lift-3);
   }
-  .note-grid { grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 16px 14px; }
-  .papers { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
+  .note-grid { grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 18px 14px; }
+  .papers { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px 10px; }
   .lockup-text { display: none; }
   .home-search { margin-left: 0; }
-  .resume { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
+  .resume { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
   .resume-go { display: none; }
   .home-section h2 { font-size: 19px; }
+  /* The island spans the width on a phone; there is no room for it to float. */
+  .toolbar { left: 14px; right: 14px; transform: none; max-width: none; justify-content: flex-start; }
+  .scroller { padding-top: 104px; }
+  .status { top: 116px; }
 }
 
 @supports (-webkit-touch-callout: none) {
-  .audiobar { padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+  .audiobar { padding-bottom: max(9px, env(safe-area-inset-bottom)); }
 }
 
 /* =================================================== reduced motion ==== */
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
-    animation-duration: 1ms !important;
+    animation-duration: .01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
   }
-  [data-reveal] { opacity: 1; transform: none; }
-  .thumb-empty::after { display: none; }
+  .thumb::after { display: none; }
 }

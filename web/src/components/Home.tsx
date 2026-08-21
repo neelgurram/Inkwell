@@ -7,7 +7,6 @@ import {
 import { useUI } from '../state/store'
 import { TEMPLATES, paintPaper } from '../templates'
 import { composePage } from '../pdf/compose'
-import { useReveal } from '../hooks/useReveal'
 import { InkwellMark, Wordmark } from '../brand/Logo'
 import { Icon } from './Icon'
 import { CloudStatus } from './CloudStatus'
@@ -105,25 +104,19 @@ function ThemePicker() {
   )
 }
 
-/** A note tile. Each one reveals itself as it scrolls into view; `index` walks
- *  the stagger so a grid cascades rather than snapping in as a block. */
+/** A note tile. The only motion here is the thumbnail developing once its
+ *  render lands -- driven from CSS by the image appearing, so there is no
+ *  observer and no per-card stagger. */
 function NoteCard({
-  note, index, menuOpen, onMenu, onOpen,
+  note, menuOpen, onMenu, onOpen,
 }: {
   note: Note
-  index: number
   menuOpen: boolean
   onMenu: (id: string | null) => void
   onOpen: (note: Note) => void
 }) {
-  const ref = useReveal<HTMLDivElement>()
   return (
-    <div
-      ref={ref}
-      className="note-card"
-      data-reveal
-      style={{ '--i': Math.min(index, 12) } as React.CSSProperties}
-    >
+    <div className="note-card">
       <button className="note-open" onClick={() => onOpen(note)}>
         <div className="thumb">
           <NoteThumb noteId={note.id} />
@@ -187,9 +180,6 @@ export function Home() {
   const { setActiveNote } = useUI()
   const [query, setQuery] = useState('')
   const [menuFor, setMenuFor] = useState<string | null>(null)
-  const startRef = useReveal<HTMLElement>()
-  const resumeRef = useReveal<HTMLElement>()
-  const vaultRef = useReveal<HTMLElement>()
 
   const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray(), []) ?? []
   const notebooks = useLiveQuery(() => db.notebooks.toArray(), []) ?? []
@@ -215,7 +205,7 @@ export function Home() {
 
   const open = (note: Note) => setActiveNote(note.id)
 
-  // The big tile writes on blank paper; the tray beside it holds the rest, so
+  // The big tile writes on blank paper; the sheets beside it cover the rest, so
   // the common case is one click and the eight-way choice never blocks it.
   const [blank, ...papers] = TEMPLATES
   const latest = !query ? notes[0] : undefined
@@ -237,7 +227,7 @@ export function Home() {
       </header>
 
       <main className="home-body">
-        <section className="home-section" ref={startRef} data-reveal>
+        <section className="home-section">
           <div className="section-head">
             <h2>Start writing</h2>
             <span className="section-note">Pick the paper, or just start</span>
@@ -264,7 +254,7 @@ export function Home() {
         </section>
 
         {latest && (
-          <section className="home-section" ref={resumeRef} data-reveal>
+          <section className="home-section">
             <div className="section-head">
               <h2>Pick up where you left off</h2>
             </div>
@@ -296,11 +286,10 @@ export function Home() {
 
           {filtered.length ? (
             <div className="note-grid">
-              {filtered.map((note, i) => (
+              {filtered.map(note => (
                 <NoteCard
                   key={note.id}
                   note={note}
-                  index={i}
                   menuOpen={menuFor === note.id}
                   onMenu={setMenuFor}
                   onOpen={open}
@@ -331,13 +320,11 @@ export function Home() {
           )}
         </section>
 
-        <section className="home-section storage-section" ref={vaultRef} data-reveal>
+        <section className="home-section storage-section">
           <div className="section-head">
             <h2>Backup</h2>
           </div>
-          <div className="vault-card">
-            <CloudStatus />
-          </div>
+          <CloudStatus />
         </section>
       </main>
     </div>

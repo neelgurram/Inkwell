@@ -179,33 +179,37 @@ export function NoteEditor({ noteId }: { noteId: string }) {
         </div>
       </header>
 
-      <Toolbar onInsertImage={() => imgInput.current?.click()} />
+      {/* The island and the status pill float over the pages, so they live in
+          the same positioned box as the scroller rather than above it. */}
+      <div className="canvas-area">
+        <Toolbar onInsertImage={() => imgInput.current?.click()} />
 
-      {status && <div className="status">{status}</div>}
+        {status && <div className="status" role="status">{status}</div>}
 
-      <div className="scroller" ref={setScrollEl}>
-        <div className="pages" style={{ width: (pages[0]?.width ?? 1240) * zoom }}>
-          {pages.map(page => {
-            const mounted = visible.has(page.id)
-            return (
-              <div
-                key={page.id}
-                className="page-slot"
-                data-page-id={page.id}
-                style={{ width: page.width * zoom, height: page.height * zoom }}
-              >
-                {mounted ? (
-                  <PageCanvas
-                    page={page}
-                    active={activePageId === page.id}
-                    onFocus={() => setActivePage(page.id)}
-                  />
-                ) : (
-                  <div className="page-skeleton">{page.index + 1}</div>
-                )}
-              </div>
-            )
-          })}
+        <div className="scroller" ref={setScrollEl}>
+          <div className="pages" style={{ width: (pages[0]?.width ?? 1240) * zoom }}>
+            {pages.map(page => {
+              const mounted = visible.has(page.id)
+              return (
+                <div
+                  key={page.id}
+                  className="page-slot"
+                  data-page-id={page.id}
+                  style={{ width: page.width * zoom, height: page.height * zoom }}
+                >
+                  {mounted ? (
+                    <PageCanvas
+                      page={page}
+                      active={activePageId === page.id}
+                      onFocus={() => setActivePage(page.id)}
+                    />
+                  ) : (
+                    <div className="page-skeleton">{page.index + 1}</div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
 

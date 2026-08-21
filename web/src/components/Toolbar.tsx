@@ -164,9 +164,9 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
         <button className="tool" onClick={() => setZoom(zoom - 0.15)} title="Zoom out">
           <Icon name="minus" size={18} />
         </button>
-        <span className="zoom-value" onClick={() => setZoom(1)} title="Reset zoom">
+        <button className="zoom-value" onClick={() => setZoom(1)} title="Reset zoom" aria-label="Reset zoom to 100%">
           {Math.round(zoom * 100)}%
-        </span>
+        </button>
         <button className="tool" onClick={() => setZoom(zoom + 0.15)} title="Zoom in">
           <Icon name="plus" size={18} />
         </button>

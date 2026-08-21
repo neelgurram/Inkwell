@@ -200,11 +200,16 @@ export function FlashcardsPanel({ noteId }: { noteId: string }) {
 
       {card && (
         <>
-          <div className="card" onClick={() => setRevealed(r => !r)}>
+          <button
+            type="button"
+            className="card"
+            aria-expanded={revealed}
+            onClick={() => setRevealed(r => !r)}
+          >
             <div className="card-front">{card.front}</div>
             {revealed && <div className="card-back">{card.back}</div>}
             {!revealed && <div className="fineprint">tap to reveal</div>}
-          </div>
+          </button>
           <div className="card-actions">
             <button onClick={() => void grade(false)}>Again</button>
             <button onClick={() => void grade(true)}>Good</button>

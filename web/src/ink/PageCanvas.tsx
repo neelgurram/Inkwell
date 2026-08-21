@@ -79,6 +79,25 @@ function drawShape(ctx: CanvasRenderingContext2D, item: PageItem, dim = false) {
   ctx.restore()
 }
 
+/**
+ * An Apple Pencil samples around 240 Hz, but the browser fires one pointermove
+ * per animation frame and tucks the samples it skipped inside
+ * getCoalescedEvents(). Reading only the event itself therefore discards most
+ * of the pen data — which is exactly what makes web ink look faceted on fast
+ * curves. Falls back to the event itself where the API is unavailable.
+ */
+function coalescedSamples(e: React.PointerEvent): PointerEvent[] {
+  const native = e.nativeEvent
+  const coalesced = native.getCoalescedEvents?.()
+  return coalesced && coalesced.length ? coalesced : [native]
+}
+
+/** Where the browser thinks the pen is heading. Rendering this tail hides a
+ *  frame or two of latency so the ink keeps up with the nib. Never persisted. */
+function predictedSamples(e: React.PointerEvent): PointerEvent[] {
+  return e.nativeEvent.getPredictedEvents?.() ?? []
+}
+
 interface Props {
   page: Page
   active: boolean
@@ -99,6 +118,9 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ kind: 'none' })
   const eraseBuffer = useRef<Stroke[]>([])
+  /** Predicted tail for the in-flight stroke: painted, never saved. */
+  const predicted = useRef<number[]>([])
+  const liveRaf = useRef<number | null>(null)
   const moveOrigin = useRef<{ strokes: Stroke[]; items: PageItem[] } | null>(null)
 
   const {
@@ -267,7 +289,39 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     return ctx
   }
 
+  /**
+   * Live ink is repainted once per animation frame, not once per sample.
+   * Capturing every coalesced point multiplies the event rate several times
+   * over, and rebuilding the stroke outline on each one would spend the gain
+   * straight back. One coalesced batch in, one paint out.
+   */
+  const scheduleLivePaint = () => {
+    if (liveRaf.current !== null) return
+    liveRaf.current = requestAnimationFrame(() => {
+      liveRaf.current = null
+      const g = gesture.current
+      if (g.kind !== 'draw') return
+      const ctx = liveCtx()
+      if (!ctx) return
+      ctx.save()
+      if (tool === 'highlighter') {
+        ctx.globalCompositeOperation = 'multiply'
+        ctx.globalAlpha = 0.32
+      }
+      ctx.fillStyle = inkColor
+      // The predicted tail is appended for drawing only; g.points stays clean.
+      const pts = predicted.current.length ? g.points.concat(predicted.current) : g.points
+      ctx.fill(livePath(pts, tool === 'highlighter' ? 'highlighter' : 'pen', inkSize, g.isPen))
+      ctx.restore()
+    })
+  }
+
   const clearLive = () => {
+    if (liveRaf.current !== null) {
+      cancelAnimationFrame(liveRaf.current)
+      liveRaf.current = null
+    }
+    predicted.current = []
     const c = liveRef.current
     if (!c) return
     // Setting either dimension to 0 frees the backing store outright.
@@ -393,24 +447,31 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     const { x, y } = toPage(e)
 
     if (g.kind === 'draw') {
-      const n = g.points.length
-      const dx = x - g.points[n - 4]
-      const dy = y - g.points[n - 3]
-      if (dx * dx + dy * dy < 1) return
-      const pressure = g.isPen ? e.pressure || 0.5 : 0.5
       const t = g.startMs === null ? 0 : (recorder.currentMs(page.noteId) ?? g.startMs) - g.startMs
-      g.points.push(x, y, pressure, t)
-      const ctx = liveCtx()
-      if (ctx) {
-        ctx.save()
-        if (tool === 'highlighter') {
-          ctx.globalCompositeOperation = 'multiply'
-          ctx.globalAlpha = 0.32
-        }
-        ctx.fillStyle = inkColor
-        ctx.fill(livePath(g.points, tool === 'highlighter' ? 'highlighter' : 'pen', inkSize, g.isPen))
-        ctx.restore()
+
+      // Every sample the pen actually produced, not just the one the browser
+      // chose to surface this frame.
+      for (const sample of coalescedSamples(e)) {
+        const p = toPage(sample)
+        const n = g.points.length
+        const dx = p.x - g.points[n - 4]
+        const dy = p.y - g.points[n - 3]
+        // Sub-pixel dedup only. The old 1px gate was throwing away genuine
+        // Pencil detail, which is what made fast curves look faceted.
+        if (dx * dx + dy * dy < 0.02) continue
+        g.points.push(p.x, p.y, g.isPen ? sample.pressure || 0.5 : 0.5, t)
       }
+
+      // Where the pen is about to be. Drawn so the ink appears to keep up with
+      // the nib, never stored — predictions are guesses and must not end up in
+      // the saved stroke.
+      predicted.current = []
+      for (const sample of predictedSamples(e)) {
+        const p = toPage(sample)
+        predicted.current.push(p.x, p.y, g.isPen ? sample.pressure || 0.5 : 0.5, t)
+      }
+
+      scheduleLivePaint()
     } else if (g.kind === 'erase') {
       handleErase(x, y)
     } else if (g.kind === 'shape') {
