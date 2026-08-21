@@ -49,24 +49,44 @@ export function useNoteDrag({ targetAttr = 'data-drop-id', onDrop }: Options) {
     pending.current = null
   }, [])
 
-  const targetAt = useCallback(
-    (x: number, y: number) => {
-      const el = document.elementFromPoint(x, y)
-      return el?.closest(`[${targetAttr}]`)?.getAttribute(targetAttr) ?? null
-    },
-    [targetAttr],
-  )
+  /**
+   * Drop targets are measured once at pickup and hit-tested arithmetically,
+   * rather than asking document.elementFromPoint on every move.
+   *
+   * elementFromPoint needs a composited frame — in a backgrounded or otherwise
+   * non-rendering tab it simply returns null, which silently kills every drop.
+   * Rectangles are also cheaper than a hit test per pointermove, and they are
+   * stable here because page scrolling is blocked for the duration of a drag.
+   */
+  const rects = useRef<{ id: string; r: DOMRect }[]>([])
+
+  const measureTargets = useCallback(() => {
+    rects.current = [...document.querySelectorAll(`[${targetAttr}]`)].map(el => ({
+      id: el.getAttribute(targetAttr)!,
+      r: el.getBoundingClientRect(),
+    }))
+  }, [targetAttr])
+
+  const targetAt = useCallback((x: number, y: number) => {
+    // Last match wins, so a target stacked above another still takes the drop.
+    let hit: string | null = null
+    for (const { id, r } of rects.current) {
+      if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) hit = id
+    }
+    return hit
+  }, [])
 
   const begin = useCallback(
     (x: number, y: number) => {
       const p = pending.current
       if (!p) return
+      measureTargets()
       active.current = true
       setDrag({ id: p.id, label: p.label, x, y, overId: targetAt(x, y) })
       // A pickup should be felt, not just seen.
       navigator.vibrate?.(8)
     },
-    [targetAt],
+    [targetAt, measureTargets],
   )
 
   /** Attach on a tile's onPointerDown. */
