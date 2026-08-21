@@ -3,6 +3,18 @@ import { fingerDraws, loadSettings, saveSettings, type Settings } from './settin
 import { applyTheme, loadTheme, saveTheme, type ThemeMode } from './theme'
 import type { ToolKind } from '../types'
 
+/**
+ * Whether a real stylus is in play *right now*.
+ *
+ * Deliberately not persisted. The old rule remembered "a pen was seen once" for
+ * ever, so a device that had met an Apple Pencil months ago would refuse every
+ * touch contact — and a stylus that reports itself as an ordinary touch, as
+ * most non-Apple ones do, could then never write at all with no way out.
+ * Session-scoped means the worst case is one lost stroke, not a dead app.
+ */
+let penActiveThisSession = false
+export const penActive = () => penActiveThisSession
+
 export const INK_COLORS = [
   '#111418',
   '#2f6fed',
@@ -52,6 +64,10 @@ interface UIState {
   goHome: () => void
   setTouchMode: (m: Settings['touchMode']) => void
   markPenSeen: () => void
+  /** Set when a contact was refused, so the UI can explain itself. */
+  inputRejectedAt: number | null
+  notifyRejected: () => void
+  clearRejected: () => void
   setAutoIndex: (v: boolean) => void
 
   setTool: (t: ToolKind) => void
@@ -105,11 +121,16 @@ export const useUI = create<UIState>(set => ({
       return { settings, fingerDraws: fingerDraws(settings) }
     }),
 
-  // Called the first time a real stylus touches the screen. From then on the
-  // 'auto' mode stops letting fingers draw, because a palm resting on the page
-  // is far more likely than a deliberate finger stroke.
+  inputRejectedAt: null,
+  notifyRejected: () => set({ inputRejectedAt: Date.now() }),
+  clearRejected: () => set({ inputRejectedAt: null }),
+
+  // Called whenever a real stylus touches the screen: for this session, touch
+  // then stops drawing, because a resting palm is far more likely than a
+  // deliberate finger stroke while a pen is in hand.
   markPenSeen: () =>
     set(state => {
+      penActiveThisSession = true
       if (state.settings.penSeen) return state
       const settings = saveSettings({ penSeen: true })
       return { settings, fingerDraws: fingerDraws(settings) }

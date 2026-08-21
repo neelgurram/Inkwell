@@ -4,8 +4,9 @@ import { db } from './db/schema'
 import { ensureSeed } from './db/repo'
 import { useUI } from './state/store'
 import { applyTheme, watchSystemTheme } from './state/theme'
-import { onRouteChange, routeNoteId, syncUrl } from './state/router'
+import { isPointerLab, onRouteChange, routeNoteId, syncUrl } from './state/router'
 import { Home } from './components/Home'
+import { PointerLab } from './components/PointerLab'
 import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
@@ -31,6 +32,7 @@ export default function App() {
   // URL -> state, including the initial load and every back/forward.
   useEffect(() => {
     const apply = async () => {
+      if (isPointerLab()) return
       const id = routeNoteId()
       // A stale or deleted id must not strand the app on a blank editor. Clear
       // the URL too, or reloading keeps retrying a note that no longer exists.
@@ -49,6 +51,7 @@ export default function App() {
   // bury a phantom entry that back would land on.
   const firstSync = useRef(true)
   useEffect(() => {
+    if (isPointerLab()) return
     const target = view === 'editor' ? activeNoteId : null
     syncUrl(target, firstSync.current ? 'replace' : 'push')
     firstSync.current = false
@@ -70,6 +73,10 @@ export default function App() {
 
   // Only relevant while the user has chosen "system"; harmless otherwise.
   useEffect(() => watchSystemTheme(() => applyTheme(themeMode)), [themeMode])
+
+  // Diagnostic route, reachable without being able to draw — which is the
+  // situation it exists to investigate.
+  if (isPointerLab()) return <PointerLab />
 
   if (view === 'home' || !activeNoteId || !note) return <Home />
 

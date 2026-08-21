@@ -31,6 +31,8 @@ export function syncUrl(noteId: string | null, mode: 'push' | 'replace' = 'push'
   else window.history.pushState({ noteId }, '', url)
 }
 
+export const isPointerLab = () => window.location.hash === '#/pointer'
+
 export function onRouteChange(fn: () => void) {
   window.addEventListener('popstate', fn)
   window.addEventListener('hashchange', fn)

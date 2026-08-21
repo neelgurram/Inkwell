@@ -5,9 +5,10 @@ import { addItem, addStroke, deleteItem, uid, updateItem } from '../db/repo'
 import { history } from './history'
 import { bboxOf, itemHit, pointInPolygon, strokeHit, strokeInPolygon, translateStroke } from './geom'
 import { drawStroke, livePath } from './render'
-import { useUI } from '../state/store'
+import { penActive, useUI } from '../state/store'
 import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
+import { canDraw, touchDraws } from './inputPolicy'
 import type { Page, PageItem, Stroke } from '../types'
 
 const bitmapCache = new Map<string, HTMLImageElement>()
@@ -126,7 +127,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const {
     tool, penColor, penSize, highlightColor, highlightSize, eraserSize, zoom,
     playheadMs, selection, setSelection, clearSelection, setTool,
-    fingerDraws, markPenSeen,
+    fingerDraws, markPenSeen, settings, notifyRejected,
   } = useUI()
 
   // sortBy('createdAt'), not toArray(): Dexie returns rows in primary-key order,
@@ -348,12 +349,19 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       }
     }
 
-    // Palm rejection. The old version suppressed touch for 1.2 s *after* the
-    // stylus landed, which meant a palm resting on the page first still drew,
-    // and a finger could never scroll. Now it is deterministic: once this
-    // device has seen a stylus, fingers and palms never draw — they scroll and
-    // pinch instead — and the stylus always does.
-    if (e.pointerType === 'touch' && !fingerDraws) return
+    // Palm rejection now asks one pure function, which also knows about
+    // contact size — the only signal available when a stylus reports itself as
+    // an ordinary touch, as many non-Apple styluses do.
+    const verdict = canDraw(
+      { pointerType: e.pointerType, width: e.width, height: e.height },
+      { mode: settings.touchMode, penActive: penActive() },
+    )
+    if (!verdict.draw) {
+      // Being unable to write with no explanation is the worst possible
+      // failure here, so say which rule refused and how to change it.
+      if (verdict.reason === 'stylus-only') notifyRejected()
+      return
+    }
     if (tool === 'hand') return
 
     // Stylus eraser tip / barrel button: erase without changing tools.
@@ -642,7 +650,12 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       />
       <div
         className="page-input"
-        style={{ touchAction: fingerDraws && tool !== 'hand' ? 'none' : 'pan-x pan-y' }}
+        style={{
+          touchAction:
+            touchDraws({ mode: settings.touchMode, penActive: penActive() }) && tool !== 'hand'
+              ? 'none'
+              : 'pan-x pan-y',
+        }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
