@@ -35,6 +35,10 @@ export default defineConfig({
         skipWaiting: true,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
+        // Lets the page push a stuck update through. An older worker with no
+        // skipWaiting keeps control until every client closes, which for an
+        // installed home-screen app is effectively never — so the app asks.
+        importScripts: ['sw-skip-waiting.js'],
       },
       devOptions: { enabled: false },
     }),

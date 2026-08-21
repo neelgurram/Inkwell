@@ -15,6 +15,7 @@ import { LecturePanel } from './components/LecturePanel'
 import { startJarvisBridge } from './jarvis/bridge'
 import { startSync } from './sync/supabase'
 import { startIndexer } from './ai/indexer'
+import { startUpdater } from './updater'
 import { startAutoBackup } from './db/backup'
 
 export default function App() {
@@ -63,7 +64,9 @@ export default function App() {
     const stopSync = startSync()
     const stopIndexer = startIndexer()
     const stopBackup = startAutoBackup()
+    const stopUpdater = startUpdater()
     return () => {
+      stopUpdater()
       stopJarvis()
       stopSync()
       stopIndexer()

@@ -9,6 +9,7 @@ import { penActive, useUI } from '../state/store'
 import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
 import { canDraw, touchDraws } from './inputPolicy'
+import { setUpdateBlocked } from '../updater'
 import type { Page, PageItem, Stroke } from '../types'
 
 const bitmapCache = new Map<string, HTMLImageElement>()
@@ -373,6 +374,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     // Stylus eraser tip / barrel button: erase without changing tools.
     const eraserTip = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)
 
+    // Hold off any pending app update until the stroke is finished.
+    setUpdateBlocked(true)
     onFocus()
     try {
       // Throws if the pointer is already gone; the gesture must survive that.
@@ -539,6 +542,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     const g = gesture.current
     gesture.current = { kind: 'none' }
     clearLive()
+    setUpdateBlocked(false)
 
     if (g.kind === 'draw') {
       if (g.points.length < 8) {
