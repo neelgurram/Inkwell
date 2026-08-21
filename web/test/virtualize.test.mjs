@@ -1,19 +1,10 @@
 // Pure-geometry tests for page virtualization. Runs in Node — no browser, so it
 // is unaffected by whether a tab is compositing.
-import { execSync } from 'node:child_process'
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { loadTs } from './loadTs.mjs'
 
-// Strip the TS types so Node can import the module directly.
-const src = readFileSync(new URL('../src/ink/virtualize.ts', import.meta.url), 'utf8')
-  .replace(/^export interface[\s\S]*?\n}\n/gm, '')
-  .replace(/: (PageBox\[\]|Span\[\]|string\[\]|number|string)(?=[,)\s=])/g, '')
-  .replace(/\): (Span\[\]|string\[\]) \{/g, ') {')
-const dir = mkdtempSync(join(tmpdir(), 'inkwell-'))
-const file = join(dir, 'virtualize.mjs')
-writeFileSync(file, src)
-const { visiblePageIds, pageSpans } = await import(`file://${file}`)
+const { visiblePageIds, pageSpans } = await loadTs(
+  new URL('../src/ink/virtualize.ts', import.meta.url),
+)
 
 const A4 = 1754
 const pages = Array.from({ length: 50 }, (_, i) => ({ id: `p${i}`, height: A4 }))

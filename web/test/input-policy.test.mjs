@@ -1,18 +1,11 @@
 // Pure input-policy tests. This is the rule that decides whether a contact
 // draws, and getting it wrong means either a palm that writes or a stylus that
 // cannot — so it is tested without a browser.
-import { mkdtempSync, writeFileSync, readFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { loadTs } from './loadTs.mjs'
 
-const src = readFileSync(new URL('../src/ink/inputPolicy.ts', import.meta.url), 'utf8')
-  .replace(/^export (type|interface)[\s\S]*?\n(}|.*\n)\n/gm, '')
-  .replace(/: (Contact|Policy|Verdict|TouchMode|boolean|number|string)\b/g, '')
-  .replace(/\bexport const PALM_SIZE = 45/, 'export const PALM_SIZE = 45')
-const dir = mkdtempSync(join(tmpdir(), 'inkwell-'))
-const file = join(dir, 'policy.mjs')
-writeFileSync(file, src)
-const { canDraw, touchDraws, PALM_SIZE } = await import(`file://${file}`)
+const { canDraw, touchDraws, PALM_SIZE } = await loadTs(
+  new URL('../src/ink/inputPolicy.ts', import.meta.url),
+)
 
 const checks = []
 const t = (name, ok, detail) => checks.push({ name, ok, detail })

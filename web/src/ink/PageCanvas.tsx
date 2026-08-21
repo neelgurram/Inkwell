@@ -4,7 +4,7 @@ import { db } from '../db/schema'
 import { addItem, addStroke, deleteItem, uid, updateItem } from '../db/repo'
 import { history } from './history'
 import { bboxOf, itemHit, pointInPolygon, strokeHit, strokeInPolygon, translateStroke } from './geom'
-import { drawStroke, livePath } from './render'
+import { drawStroke, isFlatPressure, livePath, setPressureSupport } from './render'
 import { penActive, useUI } from '../state/store'
 import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
@@ -127,8 +127,14 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const {
     tool, penColor, penSize, highlightColor, highlightSize, eraserSize, zoom,
     playheadMs, selection, setSelection, clearSelection, setTool,
-    fingerDraws, markPenSeen, settings, notifyRejected,
+    fingerDraws, markPenSeen, settings, notifyRejected, setStylusPressure,
   } = useUI()
+
+  // Apply what we already know about this device's stylus before the first
+  // stroke of the session is drawn.
+  useEffect(() => {
+    if (settings.stylusPressure !== 'unknown') setPressureSupport(settings.stylusPressure)
+  }, [settings.stylusPressure])
 
   // sortBy('createdAt'), not toArray(): Dexie returns rows in primary-key order,
   // and the primary key is a uuid, so plain toArray() gives essentially random
@@ -552,6 +558,15 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         audioStart: g.startMs,
         audioEnd: g.startMs === null ? null : g.startMs + g.points[g.points.length - 1],
       }
+      // Decide once whether this stylus really measures pressure. A device that
+      // reports the same value for every sample of a whole stroke is faking it,
+      // and trusting it produces a uniformly thin, lifeless line.
+      if (g.isPen && settings.stylusPressure === 'unknown' && g.points.length >= 8 * 4) {
+        const verdict = isFlatPressure(g.points) ? 'flat' : 'real'
+        setPressureSupport(verdict)
+        setStylusPressure(verdict)
+      }
+
       await addStroke(stroke)
       history.push({ kind: 'strokes.add', strokes: [stroke] })
     } else if (g.kind === 'erase') {

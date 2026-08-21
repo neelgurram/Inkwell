@@ -13,9 +13,12 @@ export interface Settings {
   penSeen: boolean
   /** Transcribe and embed notes in the background when they go idle. */
   autoIndex: boolean
+  /** Whether this device's stylus reports genuine pressure, once measured.
+   *  Many cheap styluses report 'pen' with one constant value for ever. */
+  stylusPressure: 'unknown' | 'real' | 'flat'
 }
 
-const DEFAULTS: Settings = { touchMode: 'auto', penSeen: false, autoIndex: true }
+const DEFAULTS: Settings = { touchMode: 'auto', penSeen: false, autoIndex: true, stylusPressure: 'unknown' }
 
 export function loadSettings(): Settings {
   try {

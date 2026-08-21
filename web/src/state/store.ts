@@ -69,6 +69,7 @@ interface UIState {
   notifyRejected: () => void
   clearRejected: () => void
   setAutoIndex: (v: boolean) => void
+  setStylusPressure: (v: Settings['stylusPressure']) => void
 
   setTool: (t: ToolKind) => void
   setPenColor: (c: string) => void
@@ -137,6 +138,8 @@ export const useUI = create<UIState>(set => ({
     }),
 
   setAutoIndex: autoIndex => set(() => ({ settings: saveSettings({ autoIndex }) })),
+  setStylusPressure: stylusPressure =>
+    set(() => ({ settings: saveSettings({ stylusPressure }) })),
 
   setTool: tool => set({ tool, selection: { strokeIds: [], itemIds: [] } }),
   setPenColor: penColor => set({ penColor }),

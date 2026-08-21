@@ -26,23 +26,76 @@ export const HIGHLIGHTER_OPTS: PenOptions = {
   simulatePressure: false,
 }
 
+/**
+ * Whether the stylus in use actually measures pressure.
+ *
+ * Plenty of styluses report `pointerType: 'pen'` with one hard-coded pressure
+ * for every sample — 0.12 for ever, in the case this was written for. Fed
+ * through `thinning`, that draws the line at roughly half its nominal weight: a
+ * size-3 pen measured 1.59px wide. The fix is to substitute a mid pressure so
+ * the stroke lands at the width the user actually chose (measured 3.02px, next
+ * to 2.93px for a genuine pressure-sensing pen).
+ *
+ * Velocity simulation was tried first and made it worse, not better — 1.15px —
+ * because a quick pen reads as low pressure. Simulation is right for a mouse,
+ * where there is no pressure signal at all to correct.
+ *
+ * 'unknown' until a stroke has been measured; see `isFlatPressure`.
+ */
+export type PressureSupport = 'unknown' | 'real' | 'flat'
+let pressureSupport: PressureSupport = 'unknown'
+
+export function setPressureSupport(v: PressureSupport) {
+  if (v === pressureSupport) return
+  pressureSupport = v
+  // Cached outlines were built under the old assumption.
+  pathCache = new WeakMap()
+}
+
+export const getPressureSupport = () => pressureSupport
+
+/** True when a stroke's pressure never moved, i.e. the hardware is faking it.
+ *  Needs a few samples before it can tell the difference from a steady hand. */
+export function isFlatPressure(points: number[]): boolean {
+  if (points.length < 8 * 4) return false
+  let min = Infinity
+  let max = -Infinity
+  for (let i = 2; i < points.length; i += 4) {
+    const p = points[i]
+    if (p < min) min = p
+    if (p > max) max = p
+  }
+  return max - min < 0.001
+}
+
+/** The pressure to use when the device's own reading is meaningless. Mid-range,
+ *  so `thinning` neither starves nor bloats the line. */
+export const NEUTRAL_PRESSURE = 0.5
+
+/** True when this stroke's stored pressures should be ignored in favour of
+ *  NEUTRAL_PRESSURE: a stylus that does not really measure. */
+export function shouldNormalisePressure(isPen: boolean): boolean {
+  return isPen && pressureSupport !== 'real'
+}
+
 export function optionsFor(tool: Stroke['tool'], size: number, isPen: boolean) {
   const base = tool === 'highlighter' ? HIGHLIGHTER_OPTS : PEN_OPTS
   return {
     ...base,
     size,
-    // A real stylus reports pressure; a mouse or finger does not, so let
-    // perfect-freehand fake velocity-based pressure in that case.
+    // A mouse or finger has no pressure at all, so let perfect-freehand invent
+    // it from velocity. A pen supplies its own — real or normalised above.
     simulatePressure: base.simulatePressure && !isPen,
     last: false,
   }
 }
 
-/** Flat [x, y, pressure, t, ...] -> the [x, y, pressure][] perfect-freehand wants. */
-export function unpack(points: number[]): number[][] {
+/** Flat [x, y, pressure, t, ...] -> the [x, y, pressure][] perfect-freehand
+ *  wants. `force` replaces the stored pressure for devices that fake it. */
+export function unpack(points: number[], force?: number): number[][] {
   const out: number[][] = []
   for (let i = 0; i < points.length; i += 4) {
-    out.push([points[i], points[i + 1], points[i + 2]])
+    out.push([points[i], points[i + 1], force ?? points[i + 2]])
   }
   return out
 }
@@ -60,12 +113,13 @@ function outlineToPath(outline: number[][]): Path2D {
   return path
 }
 
-const pathCache = new WeakMap<Stroke, Path2D>()
+let pathCache = new WeakMap<Stroke, Path2D>()
 
 export function strokePath(stroke: Stroke, isPen = true): Path2D {
   const cached = pathCache.get(stroke)
   if (cached) return cached
-  const outline = getStroke(unpack(stroke.points), {
+  const force = shouldNormalisePressure(isPen) ? NEUTRAL_PRESSURE : undefined
+  const outline = getStroke(unpack(stroke.points, force), {
     ...optionsFor(stroke.tool, stroke.size, isPen),
     last: true,
   }) as number[][]
@@ -76,7 +130,8 @@ export function strokePath(stroke: Stroke, isPen = true): Path2D {
 
 /** Live path for the stroke currently under the pen (not yet committed). */
 export function livePath(points: number[], tool: Stroke['tool'], size: number, isPen: boolean): Path2D {
-  const outline = getStroke(unpack(points), optionsFor(tool, size, isPen)) as number[][]
+  const force = shouldNormalisePressure(isPen) ? NEUTRAL_PRESSURE : undefined
+  const outline = getStroke(unpack(points, force), optionsFor(tool, size, isPen)) as number[][]
   return outlineToPath(outline)
 }
 
