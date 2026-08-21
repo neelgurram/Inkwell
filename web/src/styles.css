@@ -1263,3 +1263,32 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   word-break: break-word;
   color: var(--fg-2);
 }
+
+/* ------------------------------------------------------- record button --- */
+
+/* Recording used to hide behind an unlabelled circle in a corner while the
+   microphone icon in the header opened the transcript panel — so the obvious
+   control did the wrong thing and the right one was invisible. The header
+   button now records, and says so. */
+.rec-btn {
+  gap: 7px;
+  padding: 8px 12px;
+  border-color: var(--line);
+  color: var(--fg-2);
+}
+.rec-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
+.rec-label { font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.rec-btn.recording {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+  animation: rec-ring 2s ease-out infinite;
+}
+.rec-btn.recording:hover { background: var(--danger); color: #fff; }
+
+@media (max-width: 760px) {
+  /* Keep the label when recording — the running time is the point — but let
+     the idle button collapse to its icon on a narrow header. */
+  .rec-btn:not(.recording) .rec-label { display: none; }
+}

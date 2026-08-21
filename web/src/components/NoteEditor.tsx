@@ -10,6 +10,7 @@ import { exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
 import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
 import { AudioBar } from './AudioBar'
+import { formatElapsed, useRecording } from '../audio/useRecording'
 import { Icon } from './Icon'
 import { InkwellMark } from '../brand/Logo'
 import type { PageItem } from '../types'
@@ -42,6 +43,7 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<string | null>(null)
   const [visible, setVisible] = useState<Set<string>>(new Set())
+  const rec = useRecording(noteId)
 
   usePinchZoom(scrollEl)
 
@@ -198,8 +200,19 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           <button className={`ghost-btn ${panel === 'search' ? 'on' : ''}`} title="Search" onClick={() => setPanel('search')}>
             <Icon name="search" size={18} />
           </button>
+          <button
+            className={`ghost-btn rec-btn ${rec.isRecording ? 'recording' : ''}`}
+            title={rec.isRecording ? 'Stop recording' : 'Record audio with your notes'}
+            aria-label={rec.isRecording ? 'Stop recording' : 'Record'}
+            onClick={() => void rec.toggle()}
+          >
+            <Icon name={rec.isRecording ? 'stop' : 'mic'} size={18} />
+            <span className="rec-label">
+              {rec.isRecording ? formatElapsed(rec.elapsed) : 'Record'}
+            </span>
+          </button>
           <button className={`ghost-btn ${panel === 'lecture' ? 'on' : ''}`} title="Lecture transcript" onClick={() => setPanel('lecture')}>
-            <Icon name="mic" size={18} />
+            <Icon name="book" size={18} />
           </button>
           <button className={`ghost-btn ${panel === 'flashcards' ? 'on' : ''}`} title="Flashcards" onClick={() => setPanel('flashcards')}>
             <Icon name="cards" size={18} />
