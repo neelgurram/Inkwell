@@ -1,12 +1,13 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db/schema'
 import { ensureSeed } from './db/repo'
 import { useUI } from './state/store'
 import { applyTheme, watchSystemTheme } from './state/theme'
-import { isPointerLab, onRouteChange, routeNoteId, syncUrl } from './state/router'
+import { isMicLab, isPointerLab, onRouteChange, routeNoteId, syncUrl } from './state/router'
 import { Home } from './components/Home'
 import { PointerLab } from './components/PointerLab'
+import { MicLab } from './components/MicLab'
 import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
@@ -30,10 +31,16 @@ export default function App() {
    * each only acts when the two disagree, so they cannot ping-pong.
    */
 
+  // The diagnostic routes are read straight from the hash, so React has to be
+  // told the hash moved — otherwise navigating to one from inside the app
+  // changes the URL and re-renders nothing, and only a fresh page load works.
+  const [, setHash] = useState(window.location.hash)
+  useEffect(() => onRouteChange(() => setHash(window.location.hash)), [])
+
   // URL -> state, including the initial load and every back/forward.
   useEffect(() => {
     const apply = async () => {
-      if (isPointerLab()) return
+      if (isPointerLab() || isMicLab()) return
       const id = routeNoteId()
       // A stale or deleted id must not strand the app on a blank editor. Clear
       // the URL too, or reloading keeps retrying a note that no longer exists.
@@ -52,7 +59,7 @@ export default function App() {
   // bury a phantom entry that back would land on.
   const firstSync = useRef(true)
   useEffect(() => {
-    if (isPointerLab()) return
+    if (isPointerLab() || isMicLab()) return
     const target = view === 'editor' ? activeNoteId : null
     syncUrl(target, firstSync.current ? 'replace' : 'push')
     firstSync.current = false
@@ -80,6 +87,7 @@ export default function App() {
   // Diagnostic route, reachable without being able to draw — which is the
   // situation it exists to investigate.
   if (isPointerLab()) return <PointerLab />
+  if (isMicLab()) return <MicLab />
 
   if (view === 'home' || !activeNoteId || !note) return <Home />
 

@@ -58,10 +58,17 @@ export function AudioBar({ noteId }: { noteId: string }) {
       setRecording(true)
       setPlayhead(null)
     } catch (e) {
+      // Naming the actual failure matters more than a tidy sentence: the
+      // generic version hid whether the microphone was refused, missing, or
+      // blocked by the context, and those need different answers.
+      const err = e as Error
+      const detail = err?.name ? `${err.name}${err.message ? `: ${err.message}` : ''}` : String(e)
       setError(
-        e instanceof Error && /denied|NotAllowed/i.test(e.message)
-          ? 'Microphone permission denied.'
-          : 'Could not start recording on this device.',
+        err?.name === 'NotAllowedError'
+          ? 'Microphone permission denied — allow it in Settings › Safari › Microphone.'
+          : err?.name === 'NotFoundError'
+            ? 'No microphone was offered to the browser.'
+            : `Could not start recording — ${detail}`,
       )
     }
   }

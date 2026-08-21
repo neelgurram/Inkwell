@@ -32,6 +32,7 @@ export function syncUrl(noteId: string | null, mode: 'push' | 'replace' = 'push'
 }
 
 export const isPointerLab = () => window.location.hash === '#/pointer'
+export const isMicLab = () => window.location.hash === '#/mic'
 
 export function onRouteChange(fn: () => void) {
   window.addEventListener('popstate', fn)
