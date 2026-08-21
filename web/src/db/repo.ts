@@ -264,6 +264,11 @@ export interface SearchHit {
   /** Set when the match came from the lecture transcript, so the UI can offer
    *  to jump the recording straight to the moment it was said. */
   atMs?: number
+  /** Set when the match came from an imported page's own text, so the result
+   *  can name the page and open the note scrolled to it. Finding a term on
+   *  page 34 of a lecture deck and landing on page 1 is barely a result. */
+  pageIndex?: number
+  pageId?: string
 }
 
 /** Literal keyword search across titles, typed text boxes and OCR transcripts. */
@@ -290,18 +295,31 @@ export async function keywordSearch(query: string): Promise<SearchHit[]> {
     const segments = await db.segments.where('noteId').equals(note.id).sortBy('start')
     const spoken = segments.find(s => s.text.toLowerCase().includes(q))
 
-    if (idx === -1 && !spoken) continue
+    // An imported slide's own text, so a term printed on the deck is findable
+    // and the result can say which page it is on.
+    const pages = await db.pages.where('noteId').equals(note.id).sortBy('index')
+    const slide = pages.find(p => (p.text ?? '').toLowerCase().includes(q))
+
+    if (idx === -1 && !spoken && !slide) continue
     const titleHit = note.title.toLowerCase().includes(q)
     hits.push({
       note,
       notebook: notebooks.get(note.notebookId),
-      score: titleHit ? 1 : idx !== -1 ? 0.6 : 0.5,
+      score: titleHit ? 1 : idx !== -1 ? 0.6 : slide ? 0.55 : 0.5,
       snippet:
         idx !== -1
           ? blob.slice(Math.max(0, idx - 60), idx + 120).replace(/\s+/g, ' ').trim()
-          : `🎤 ${spoken!.text}`,
+          : slide
+            ? (() => {
+                const t = slide.text ?? ''
+                const at = t.toLowerCase().indexOf(q)
+                return t.slice(Math.max(0, at - 50), at + 110).trim()
+              })()
+            : `🎤 ${spoken!.text}`,
       kind: 'keyword',
-      atMs: idx === -1 && spoken ? spoken.start : undefined,
+      atMs: idx === -1 && !slide && spoken ? spoken.start : undefined,
+      pageIndex: idx === -1 && slide ? slide.index : undefined,
+      pageId: idx === -1 && slide ? slide.id : undefined,
     })
   }
   return hits.sort((a, b) => b.score - a.score || b.note.updatedAt - a.note.updatedAt)
@@ -332,10 +350,20 @@ export async function noteText(noteId: string): Promise<string> {
   const typed = await db.items.where('noteId').equals(noteId).filter(i => i.kind === 'text').toArray()
   const segments = await db.segments.where('noteId').equals(noteId).sortBy('start')
   const lecture = segments.map(s => s.text).join(' ')
+  // Imported slides carry most of the actual content of a lecture note, and a
+  // rendered PDF page is only pixels, so without its text layer here, every
+  // summary, flashcard and answer would be drawn from the handful of words the
+  // student wrote in the margin.
+  const pages = await db.pages.where('noteId').equals(noteId).sortBy('index')
+  const slides = pages
+    .map(p => (p.text ? `[p${p.index + 1}] ${p.text}` : ''))
+    .filter(Boolean)
+    .join('\n')
   return [
     note.title,
     note.transcript ?? '',
     typed.map(t => t.text ?? '').join('\n'),
+    slides ? `Slides:\n${slides}` : '',
     lecture ? `Lecture transcript:\n${lecture}` : '',
   ]
     .filter(Boolean)

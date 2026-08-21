@@ -72,6 +72,10 @@ export interface Page {
   background: PageBackground
   /** rendered PDF page bitmap when background === 'pdf' */
   pdfBitmap?: Blob
+  /** The PDF's own text layer for this page. A page rendered to a bitmap is
+   *  just pixels, so without this the words printed on an imported slide are
+   *  invisible to search — which is most of what a lecture deck contains. */
+  text?: string
   createdAt: number
 }
 

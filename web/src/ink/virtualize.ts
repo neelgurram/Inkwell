@@ -33,6 +33,13 @@ export function pageSpans(pages: PageBox[], zoom: number): Span[] {
  * expanded by `overscan` screens either side so scrolling does not reveal a
  * blank sheet. Never returns empty while pages exist — a viewport of zero
  * height (mid-layout, or before first paint) still mounts the nearest page.
+ *
+ * `activeId` is always included, wherever it sits. Jumping to a page — from a
+ * search result or the page list — moves the scroller, but the recompute that
+ * follows rides on a scroll event, and scroll events only fire during a
+ * rendering opportunity. Anchoring on the active page means the page you asked
+ * for has a canvas because you asked for it, not because the browser got round
+ * to telling us the scroller moved.
  */
 export function visiblePageIds(
   pages: PageBox[],
@@ -40,6 +47,7 @@ export function visiblePageIds(
   scrollTop: number,
   viewportHeight: number,
   overscan = 0.6,
+  activeId?: string | null,
 ): string[] {
   if (!pages.length) return []
   const spans = pageSpans(pages, zoom)
@@ -48,6 +56,7 @@ export function visiblePageIds(
   const bottom = scrollTop + viewportHeight + margin
 
   const ids = pages.filter((_, i) => spans[i].bottom >= top && spans[i].top <= bottom).map(p => p.id)
+  if (activeId && pages.some(p => p.id === activeId) && !ids.includes(activeId)) ids.push(activeId)
   if (ids.length) return ids
 
   // Nothing intersected — fall back to whichever page is nearest the scroll

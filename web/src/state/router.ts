@@ -31,6 +31,10 @@ export function syncUrl(noteId: string | null, mode: 'push' | 'replace' = 'push'
   else window.history.pushState({ noteId }, '', url)
 }
 
+/** The cross-note daily review queue. Its own route so it survives a reload
+ *  and can be opened straight from a Home Screen shortcut. */
+export const isReview = () => window.location.hash === '#/review'
+
 export const isPointerLab = () => window.location.hash === '#/pointer'
 export const isMicLab = () => window.location.hash === '#/mic'
 

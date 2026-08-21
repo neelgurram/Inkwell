@@ -69,7 +69,24 @@ export async function importPdfIntoNote(
     // both correct and the only one that survives a hidden tab.
     await pdfPage.render({ canvasContext: ctx, viewport, canvas, intent: 'print' } as never).promise
     const blob = await canvasToBlob(canvas)
-    await addPage(noteId, 'pdf', undefined, blob, { width: canvas.width, height: canvas.height })
+
+    // The page is already parsed, so lift its text layer here rather than
+    // opening the document a second time. Without this an imported slide deck
+    // is a stack of pictures and none of its words can be searched.
+    let text = ''
+    try {
+      const content = await pdfPage.getTextContent()
+      text = content.items
+        .map(it => ('str' in it ? it.str : ''))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    } catch {
+      /* a scanned page has no text layer; the OCR pass still covers it */
+    }
+
+    const page = await addPage(noteId, 'pdf', undefined, blob, { width: canvas.width, height: canvas.height })
+    if (text) await db.pages.update(page.id, { text })
     if (placeholder && i === 1) await db.pages.delete(placeholder.id)
     onProgress?.(i, doc.numPages)
   }
@@ -82,22 +99,6 @@ export async function importPdfIntoNote(
 
   await doc.destroy()
   return doc.numPages
-}
-
-/** Extracts the PDF's own text layer so imported documents are searchable and
- *  can feed the AI layer without an OCR round-trip. */
-export async function extractPdfText(file: File | ArrayBuffer): Promise<string> {
-  const pdfjs = await loadPdfJs()
-  const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
-  const doc = await pdfjs.getDocument({ data }).promise
-  const out: string[] = []
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i)
-    const content = await page.getTextContent()
-    out.push(content.items.map(it => ('str' in it ? it.str : '')).join(' '))
-  }
-  await doc.destroy()
-  return out.join('\n\n').trim()
 }
 
 function download(blob: Blob, filename: string) {

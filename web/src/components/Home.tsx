@@ -14,10 +14,36 @@ import { drawStroke } from '../ink/render'
 import { InkwellMark, Wordmark } from '../brand/Logo'
 import { Icon } from './Icon'
 import { CloudStatus } from './CloudStatus'
+import { dueCount } from '../study/scheduler'
 import type { ThemeMode } from '../state/theme'
 import type { Note, PageBackground, Stroke } from '../types'
 
 const A4_RATIO = 1754 / 1240
+
+/**
+ * The way into the daily review queue, and the only reminder it exists.
+ *
+ * It stays hidden at zero rather than sitting there greyed out: a permanent
+ * "0 due" badge trains you to stop looking at it, and then it fails on the day
+ * it has something to say.
+ */
+function ReviewButton() {
+  const due = useLiveQuery(() => dueCount(), []) ?? 0
+  if (!due) return null
+  return (
+    <button
+      className="review-cue"
+      onClick={() => {
+        window.location.hash = '#/review'
+      }}
+      title={`${due} flashcard${due === 1 ? '' : 's'} due for review`}
+    >
+      <Icon name="cards" size={16} />
+      <span>Review</span>
+      <span className="review-badge">{due}</span>
+    </button>
+  )
+}
 
 function timeAgo(ts: number) {
   const s = Math.floor((Date.now() - ts) / 1000)
@@ -359,6 +385,7 @@ export function Home() {
             aria-label="Search notes"
           />
         </div>
+        <ReviewButton />
         <ThemePicker />
       </header>
 

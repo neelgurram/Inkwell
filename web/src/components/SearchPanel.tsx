@@ -11,7 +11,7 @@ const fmtTime = (ms: number) => {
 }
 
 export function SearchPanel() {
-  const { setActiveNote, setPanel, setPlayhead } = useUI()
+  const { setActiveNote, setActivePage, setPanel, setPlayhead } = useUI()
   const [query, setQuery] = useState('')
   const [mode, setMode] = useState<'keyword' | 'semantic'>('keyword')
   const [hits, setHits] = useState<SearchHit[]>([])
@@ -100,6 +100,22 @@ export function SearchPanel() {
             className="search-hit"
             onClick={() => {
               setActiveNote(h.note.id)
+              // A slide hit knows which page the words are printed on. Page
+              // slots stay in the DOM even when virtualized, so the element is
+              // there to scroll to as soon as the editor has mounted.
+              //
+              // The jump is instant rather than smooth on purpose: a result on
+              // page 40 is thousands of pixels away, and animating that is a
+              // long ride past pages you did not ask for. Smooth scrolling also
+              // needs a rendering opportunity, so it silently does nothing at
+              // all if the app is not compositing when the click lands.
+              if (h.pageId) {
+                const id = h.pageId
+                setActivePage(id)
+                setTimeout(() => {
+                  document.querySelector(`[data-page-id="${id}"]`)?.scrollIntoView({ block: 'start' })
+                }, 120)
+              }
               // A transcript hit knows when it was said — land on that moment.
               if (h.atMs !== undefined) {
                 setPlayhead(h.atMs)
@@ -112,6 +128,7 @@ export function SearchPanel() {
               {h.note.title}
               {h.kind === 'semantic' && <span className="score">{(h.score * 100).toFixed(0)}%</span>}
               {h.atMs !== undefined && <span className="score">{fmtTime(h.atMs)}</span>}
+              {h.pageIndex !== undefined && <span className="score">p{h.pageIndex + 1}</span>}
             </div>
             <div className="hit-meta">{h.notebook?.name ?? 'Notebook'}</div>
             <div className="hit-snippet">{h.snippet || 'No preview yet'}</div>

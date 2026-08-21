@@ -54,6 +54,17 @@ check('zero-height viewport still mounts a page', visiblePageIds(pages, 1, 0, 0)
 check('scrolled past the end still mounts the last page', visiblePageIds(pages, 1, 999999, VIEW).includes('p49'), true)
 check('no pages yields no ids', visiblePageIds([], 1, 0, VIEW).length === 0, true)
 
+// The active page is mounted wherever it sits. A search result or a page-list
+// jump sets it and then moves the scroller, and the recompute that follows the
+// move rides on a scroll event -- which does not fire in a tab that is not
+// compositing. Anchoring on the active page makes the jump land regardless.
+const far = visiblePageIds(pages, 1, 0, VIEW, 0.6, 'p40')
+check('the active page is mounted even when far off screen', far.includes('p40'), far)
+check('anchoring on the active page does not unmount the viewport', far.includes('p0'), far)
+check('an active page already in view is not duplicated', visiblePageIds(pages, 1, 0, VIEW, 0.6, 'p0').filter(id => id === 'p0').length === 1, true)
+check('an unknown active id is ignored', !visiblePageIds(pages, 1, 0, VIEW, 0.6, 'nope').includes('nope'), true)
+check('a null active id changes nothing', visiblePageIds(pages, 1, 0, VIEW, 0.6, null).join() === visiblePageIds(pages, 1, 0, VIEW).join(), true)
+
 for (const c of checks) console.log(`${c.ok ? 'PASS' : 'FAIL'}  ${c.name}${c.ok ? '' : `  -> ${JSON.stringify(c.detail)}`}`)
 console.log(checks.every(c => c.ok) ? '\nALL PASS' : '\nFAILURES PRESENT')
 process.exit(checks.every(c => c.ok) ? 0 : 1)

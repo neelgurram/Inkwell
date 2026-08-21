@@ -4,10 +4,11 @@ import { db } from './db/schema'
 import { ensureSeed } from './db/repo'
 import { useUI } from './state/store'
 import { applyTheme, watchSystemTheme } from './state/theme'
-import { isMicLab, isPointerLab, onRouteChange, routeNoteId, syncUrl } from './state/router'
+import { isMicLab, isPointerLab, isReview, onRouteChange, routeNoteId, syncUrl } from './state/router'
 import { Home } from './components/Home'
 import { PointerLab } from './components/PointerLab'
 import { MicLab } from './components/MicLab'
+import { Review } from './components/Review'
 import { NoteEditor } from './components/NoteEditor'
 import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
@@ -40,7 +41,7 @@ export default function App() {
   // URL -> state, including the initial load and every back/forward.
   useEffect(() => {
     const apply = async () => {
-      if (isPointerLab() || isMicLab()) return
+      if (isPointerLab() || isMicLab() || isReview()) return
       const id = routeNoteId()
       // A stale or deleted id must not strand the app on a blank editor. Clear
       // the URL too, or reloading keeps retrying a note that no longer exists.
@@ -59,7 +60,7 @@ export default function App() {
   // bury a phantom entry that back would land on.
   const firstSync = useRef(true)
   useEffect(() => {
-    if (isPointerLab() || isMicLab()) return
+    if (isPointerLab() || isMicLab() || isReview()) return
     const target = view === 'editor' ? activeNoteId : null
     syncUrl(target, firstSync.current ? 'replace' : 'push')
     firstSync.current = false
@@ -86,6 +87,7 @@ export default function App() {
 
   // Diagnostic route, reachable without being able to draw — which is the
   // situation it exists to investigate.
+  if (isReview()) return <Review />
   if (isPointerLab()) return <PointerLab />
   if (isMicLab()) return <MicLab />
 

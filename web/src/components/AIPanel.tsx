@@ -6,6 +6,7 @@ import {
   api, askNotes, autoTagNote, generateFlashcards, summarizeNote, transcribeNote,
 } from '../ai'
 import { useUI } from '../state/store'
+import { gradeCard } from '../study/scheduler'
 import { Icon } from './Icon'
 
 type Busy = null | 'transcribe' | 'summarize' | 'flashcards' | 'tags' | 'ask'
@@ -168,16 +169,11 @@ export function FlashcardsPanel({ noteId }: { noteId: string }) {
 
   const card = cards[index]
 
-  /** SM-2-lite: "Again" resets, "Good" grows the interval by the ease factor. */
+  // Grading goes through the shared scheduler so this deck and the daily queue
+  // can never end up running two different algorithms over the same cards.
   const grade = async (good: boolean) => {
     if (!card) return
-    const interval = good ? Math.max(1, Math.round((card.interval || 1) * card.ease)) : 0
-    const ease = Math.max(1.3, card.ease + (good ? 0.1 : -0.2))
-    await db.flashcards.update(card.id, {
-      interval,
-      ease,
-      due: Date.now() + interval * 86_400_000,
-    })
+    await gradeCard(card, good)
     setRevealed(false)
     setIndex(i => (i + 1) % Math.max(1, cards.length))
   }

@@ -72,12 +72,12 @@ export function NoteEditor({ noteId }: { noteId: string }) {
    */
   const recomputeVisible = useCallback(() => {
     if (!scrollEl || !pages.length) return
-    const ids = visiblePageIds(pages, zoom, scrollEl.scrollTop, scrollEl.clientHeight)
+    const ids = visiblePageIds(pages, zoom, scrollEl.scrollTop, scrollEl.clientHeight, undefined, activePageId)
     setVisible(prev => {
       if (prev.size === ids.length && ids.every(id => prev.has(id))) return prev
       return new Set(ids)
     })
-  }, [scrollEl, pages, zoom])
+  }, [scrollEl, pages, zoom, activePageId])
 
   useEffect(() => {
     recomputeVisible()

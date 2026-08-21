@@ -1400,3 +1400,138 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* The audio bar can be dismissed, so it needs a visible way out. */
 .bar-close { margin-left: auto; }
+
+/* ---------------------------------------------------------------- review
+   The daily flashcard queue. It gets a full screen rather than a side panel:
+   reviewing is the whole activity while you're doing it, and a card you have
+   to squint at next to a notebook is a card you skip. */
+
+.review-cue {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+}
+.review-cue:hover { background: var(--accent-ring); }
+.review-badge {
+  min-width: 19px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  line-height: 19px;
+  text-align: center;
+}
+
+.review {
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: max(14px, var(--sat)) max(24px, var(--sar)) 14px max(16px, var(--sal));
+  border-bottom: 1px solid var(--line);
+}
+.review-head h1 { font-size: 16px; font-weight: 600; letter-spacing: -.016em; }
+.review-count { margin-left: auto; color: var(--fg-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.review-stage,
+.review-done,
+.review-empty {
+  flex: 1;
+  width: min(640px, 100%);
+  margin: 0 auto;
+  padding: 28px max(20px, var(--sal)) max(40px, var(--sab));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.review-done, .review-empty { align-items: center; justify-content: center; text-align: center; }
+.review-done h2 { font-size: 21px; letter-spacing: -.02em; }
+.review-done p { max-width: 34ch; }
+.review-tick {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.review-primary {
+  margin-top: 8px;
+  padding: 11px 20px;
+  border-radius: var(--r-md);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.review-primary:hover { background: var(--accent-hi); }
+
+.review-source {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  padding: 5px 9px;
+  border-radius: var(--r-md);
+}
+.review-source:hover { background: var(--surface-2); color: var(--fg); }
+
+.review-card {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  text-align: left;
+  padding: 32px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  cursor: pointer;
+  transition: border-color var(--t-contact) var(--contact);
+}
+.review-card:hover { border-color: var(--line-strong); }
+.review-front { font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.018em; }
+.review-back {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  color: var(--fg-2);
+  font-size: 16px;
+  line-height: 1.55;
+  animation: fade var(--t-contact) var(--contact);
+}
+
+.review-actions { display: flex; gap: 10px; }
+.review-actions .grade {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  font-weight: 600;
+  color: var(--fg);
+}
+.review-actions .grade small { font-size: 11.5px; font-weight: 400; color: var(--fg-2); }
+.review-actions .again:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.review-actions .good { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.review-actions .good small { color: inherit; opacity: .72; }
+.review-actions .good:hover { background: var(--accent-hi); }
