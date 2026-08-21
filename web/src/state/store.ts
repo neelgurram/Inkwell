@@ -49,6 +49,10 @@ interface UIState {
   playheadMs: number | null
   isRecording: boolean
   isPlaying: boolean
+  /** The audio bar is playback UI, so it is shown on demand rather than
+   *  occupying the bottom of every note whether or not there is any audio. */
+  audioOpen: boolean
+  setAudioOpen: (v: boolean) => void
 
   selection: { strokeIds: string[]; itemIds: string[] }
 
@@ -104,6 +108,7 @@ export const useUI = create<UIState>(set => ({
   playheadMs: null,
   isRecording: false,
   isPlaying: false,
+  audioOpen: false,
 
   selection: { strokeIds: [], itemIds: [] },
 
@@ -147,13 +152,20 @@ export const useUI = create<UIState>(set => ({
   setHighlightColor: highlightColor => set({ highlightColor }),
   setEraserSize: eraserSize => set({ eraserSize }),
   setActiveNote: activeNoteId =>
-    set({ activeNoteId, activePageId: null, playheadMs: null, view: activeNoteId ? 'editor' : 'home' }),
+    set({
+      activeNoteId,
+      activePageId: null,
+      playheadMs: null,
+      audioOpen: false,
+      view: activeNoteId ? 'editor' : 'home',
+    }),
   setActivePage: activePageId => set({ activePageId }),
   setZoom: zoom => set({ zoom: Math.min(4, Math.max(0.25, zoom)) }),
   setPanel: panel => set(s => ({ panel: s.panel === panel ? 'none' : panel })),
   setPlayhead: playheadMs => set({ playheadMs }),
   setRecording: isRecording => set({ isRecording }),
   setPlaying: isPlaying => set({ isPlaying }),
+  setAudioOpen: audioOpen => set({ audioOpen }),
   setSelection: selection => set({ selection }),
   clearSelection: () => set({ selection: { strokeIds: [], itemIds: [] } }),
 }))

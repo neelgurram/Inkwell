@@ -13,10 +13,9 @@ const fmt = (ms: number) => {
 }
 
 export function AudioBar({ noteId }: { noteId: string }) {
-  const { isRecording, setRecording, playheadMs, setPlayhead, isPlaying, setPlaying } = useUI()
+  const { isRecording, playheadMs, setPlayhead, isPlaying, setPlaying, audioOpen, setAudioOpen } = useUI()
   const audioRef = useRef<HTMLAudioElement>(null)
   const [elapsed, setElapsed] = useState(0)
-  const [error, setError] = useState<string | null>(null)
   const [activeId, setActiveId] = useState<string | null>(null)
 
   const recordings = useLiveQuery(
@@ -51,53 +50,30 @@ export function AudioBar({ noteId }: { noteId: string }) {
     [setPlayhead, setPlaying],
   )
 
-  const start = async () => {
-    setError(null)
-    try {
-      await recorder.start(noteId)
-      setRecording(true)
-      setPlayhead(null)
-    } catch (e) {
-      // Naming the actual failure matters more than a tidy sentence: the
-      // generic version hid whether the microphone was refused, missing, or
-      // blocked by the context, and those need different answers.
-      const err = e as Error
-      const detail = err?.name ? `${err.name}${err.message ? `: ${err.message}` : ''}` : String(e)
-      setError(
-        err?.name === 'NotAllowedError'
-          ? 'Microphone permission denied — allow it in Settings › Safari › Microphone.'
-          : err?.name === 'NotFoundError'
-            ? 'No microphone was offered to the browser.'
-            : `Could not start recording — ${detail}`,
-      )
-    }
-  }
-
-  const stop = async () => {
-    await recorder.stop()
-    setRecording(false)
-    setElapsed(0)
-  }
-
+  // Starting and stopping live in the header's Record button now, via
+  // useRecording — this component only plays back what exists.
   const replayOn = playheadMs !== null
+
+  // Playback UI, so it appears when there is something to play or something
+  // being recorded — not permanently across the bottom of every note.
+  if (!isRecording && !audioOpen) return null
+
+  const close = () => {
+    audioRef.current?.pause()
+    setPlayhead(null)
+    setAudioOpen(false)
+  }
 
   return (
     <div className="audiobar">
-      {isRecording ? (
+      {isRecording && (
         <>
-          <button className="rec on" onClick={stop} title="Stop recording" aria-label="Stop recording">
-            <Icon name="stop" size={14} />
-          </button>
           <span className="rec-time">
             <span className="blink" />
             {fmt(elapsed)}
           </span>
           <span className="hint">Ink written now is timestamped to this recording.</span>
         </>
-      ) : (
-        <button className="rec" onClick={start} title="Record audio synced to your notes" aria-label="Start recording">
-          <Icon name="record" size={16} />
-        </button>
       )}
 
       {active && url && (
@@ -166,7 +142,11 @@ export function AudioBar({ noteId }: { noteId: string }) {
         </>
       )}
 
-      {error && <span className="err">{error}</span>}
+      {!isRecording && (
+        <button className="ghost-btn tiny bar-close" onClick={close} title="Hide audio bar" aria-label="Hide audio bar">
+          <Icon name="close" size={16} />
+        </button>
+      )}
     </div>
   )
 }

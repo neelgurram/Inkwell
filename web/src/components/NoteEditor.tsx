@@ -44,6 +44,12 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const [status, setStatus] = useState<string | null>(null)
   const [visible, setVisible] = useState<Set<string>>(new Set())
   const rec = useRecording(noteId)
+  const { audioOpen, setAudioOpen } = useUI()
+  // Only offer the playback bar when the note actually has audio to play.
+  const recordingCount = useLiveQuery(
+    () => db.recordings.where('noteId').equals(noteId).count(),
+    [noteId],
+  ) ?? 0
 
   usePinchZoom(scrollEl)
 
@@ -211,6 +217,16 @@ export function NoteEditor({ noteId }: { noteId: string }) {
               {rec.isRecording ? formatElapsed(rec.elapsed) : 'Record'}
             </span>
           </button>
+          {recordingCount > 0 && (
+            <button
+              className={`ghost-btn ${audioOpen ? 'on' : ''}`}
+              title={audioOpen ? 'Hide audio bar' : 'Play recording'}
+              aria-label={audioOpen ? 'Hide audio bar' : 'Play recording'}
+              onClick={() => setAudioOpen(!audioOpen)}
+            >
+              <Icon name="play" size={18} />
+            </button>
+          )}
           <button className={`ghost-btn ${panel === 'lecture' ? 'on' : ''}`} title="Lecture transcript" onClick={() => setPanel('lecture')}>
             <Icon name="book" size={18} />
           </button>

@@ -11,7 +11,7 @@ import { useUI } from '../state/store'
  * instead. Sharing the behaviour lets the obvious control do the obvious thing.
  */
 export function useRecording(noteId: string) {
-  const { isRecording, setRecording, setPlayhead } = useUI()
+  const { isRecording, setRecording, setPlayhead, setAudioOpen } = useUI()
   const [error, setError] = useState<string | null>(null)
   const [elapsed, setElapsed] = useState(0)
 
@@ -36,6 +36,7 @@ export function useRecording(noteId: string) {
       ])
       setRecording(true)
       setPlayhead(null)
+      setAudioOpen(true)
     } catch (e) {
       // Name the actual failure. A single catch-all message made a denied
       // permission indistinguishable from a missing microphone.
@@ -49,7 +50,7 @@ export function useRecording(noteId: string) {
             : `Could not start recording — ${detail}`,
       )
     }
-  }, [noteId, setRecording, setPlayhead])
+  }, [noteId, setRecording, setPlayhead, setAudioOpen])
 
   const stop = useCallback(async () => {
     await recorder.stop()
