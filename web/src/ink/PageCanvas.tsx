@@ -113,6 +113,7 @@ type Gesture =
   | { kind: 'shape'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'lasso'; poly: number[] }
   | { kind: 'move'; lastX: number; lastY: number; moved: boolean }
+  | { kind: 'pan'; lastX: number; lastY: number; vx: number; vy: number; at: number }
 
 export function PageCanvas({ page, active, onFocus }: Props) {
   const baseRef = useRef<HTMLCanvasElement>(null)
@@ -123,6 +124,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   /** Predicted tail for the in-flight stroke: painted, never saved. */
   const predicted = useRef<number[]>([])
   const liveRaf = useRef<number | null>(null)
+  const inertiaRaf = useRef<number | null>(null)
+  const scrollerRef = useRef<HTMLElement | null>(null)
   const moveOrigin = useRef<{ strokes: Stroke[]; items: PageItem[] } | null>(null)
 
   const {
@@ -364,8 +367,22 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       { mode: settings.touchMode, penActive: penActive() },
     )
     if (!verdict.draw) {
-      // Being unable to write with no explanation is the worst possible
-      // failure here, so say which rule refused and how to change it.
+      // A palm does nothing whatsoever: not ink, and not scrolling either,
+      // which is what made the page creep while a hand rested on it.
+      if (verdict.reason === 'palm') return
+      // A finger that is not drawing is how you scroll, now that the browser
+      // is no longer allowed to.
+      if (e.pointerType === 'touch') {
+        // Capture, or the gesture dies the moment the page scrolls far enough
+        // that the finger is no longer over this page element.
+        try {
+          ;(e.target as Element).setPointerCapture?.(e.pointerId)
+        } catch {
+          /* capture is an optimisation, not a requirement */
+        }
+        gesture.current = { kind: 'pan', lastX: e.clientX, lastY: e.clientY, vx: 0, vy: 0, at: performance.now() }
+        return
+      }
       if (verdict.reason === 'stylus-only') notifyRejected()
       return
     }
@@ -374,6 +391,11 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     // Stylus eraser tip / barrel button: erase without changing tools.
     const eraserTip = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)
 
+    scrollerRef.current ??= wrapRef.current?.closest('.scroller') ?? null
+    if (inertiaRaf.current !== null) {
+      cancelAnimationFrame(inertiaRaf.current)
+      inertiaRaf.current = null
+    }
     // Hold off any pending app update until the stroke is finished.
     setUpdateBlocked(true)
     onFocus()
@@ -489,6 +511,22 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       }
 
       scheduleLivePaint()
+    } else if (g.kind === 'pan') {
+      const el = scrollerRef.current
+      const now = performance.now()
+      const dx = e.clientX - g.lastX
+      const dy = e.clientY - g.lastY
+      const dt = Math.max(1, now - g.at)
+      if (el) {
+        el.scrollLeft -= dx
+        el.scrollTop -= dy
+      }
+      // Exponential smoothing, so a flick reads as intent and a wobble does not.
+      g.vx = g.vx * 0.7 + (dx / dt) * 0.3
+      g.vy = g.vy * 0.7 + (dy / dt) * 0.3
+      g.lastX = e.clientX
+      g.lastY = e.clientY
+      g.at = now
     } else if (g.kind === 'erase') {
       handleErase(x, y)
     } else if (g.kind === 'shape') {
@@ -543,6 +581,23 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     gesture.current = { kind: 'none' }
     clearLive()
     setUpdateBlocked(false)
+
+    if (g.kind === 'pan') {
+      // Native scrolling had momentum; taking it over means providing it.
+      const el = scrollerRef.current
+      let { vx, vy } = g
+      if (el && Math.hypot(vx, vy) > 0.05) {
+        const glide = () => {
+          vx *= 0.94
+          vy *= 0.94
+          el.scrollLeft -= vx * 16
+          el.scrollTop -= vy * 16
+          if (Math.hypot(vx, vy) > 0.02) inertiaRaf.current = requestAnimationFrame(glide)
+        }
+        inertiaRaf.current = requestAnimationFrame(glide)
+      }
+      return
+    }
 
     if (g.kind === 'draw') {
       if (g.points.length < 8) {
@@ -670,10 +725,13 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       <div
         className="page-input"
         style={{
-          touchAction:
-            touchDraws({ mode: settings.touchMode, penActive: penActive() }) && tool !== 'hand'
-              ? 'none'
-              : 'pan-x pan-y',
+          // 'none' whenever a drawing tool is active, because touch-action
+          // cannot tell a pen from a finger: allowing pan here let the browser
+          // claim the pen's drag as a scroll, so writing worked exactly once
+          // and every stroke after it scrolled the page instead. Fingers get
+          // their scrolling back through the pan gesture below, and a resting
+          // palm now moves nothing at all.
+          touchAction: tool === 'hand' ? 'pan-x pan-y' : 'none',
         }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
