@@ -31,7 +31,10 @@ function readImageSize(blob: Blob): Promise<{ w: number; h: number }> {
 }
 
 export function NoteEditor({ noteId }: { noteId: string }) {
-  const { activePageId, setActivePage, setPanel, panel, zoom, goHome } = useUI()
+  const {
+    activePageId, setActivePage, setPanel, panel, zoom, setZoom,
+    fingerDraws, setTouchMode, goHome,
+  } = useUI()
   const note = useLiveQuery(() => db.notes.get(noteId), [noteId])
   const pages = useLiveQuery(() => db.pages.where('noteId').equals(noteId).sortBy('index'), [noteId]) ?? []
   const pdfInput = useRef<HTMLInputElement>(null)
@@ -151,6 +154,34 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           placeholder="Untitled"
         />
         <div className="head-actions">
+          {/* Zoom and touch mode are about looking at the page, not marking it,
+              so they sit with the view controls rather than in the tool slab. */}
+          <div className="zoom">
+            <button
+              className={`ghost-btn ${fingerDraws ? '' : 'on'}`}
+              title={
+                fingerDraws
+                  ? 'Finger draws. Tap for stylus-only, so your palm scrolls instead.'
+                  : 'Stylus only. Fingers scroll and pinch; tap to let your finger draw.'
+              }
+              aria-label={fingerDraws ? 'Finger draws' : 'Stylus only'}
+              onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
+            >
+              <Icon name={fingerDraws ? 'hand' : 'pen'} size={18} />
+            </button>
+            <button className="ghost-btn" onClick={() => setZoom(zoom - 0.15)} title="Zoom out" aria-label="Zoom out">
+              <Icon name="minus" size={18} />
+            </button>
+            <button className="zoom-value" onClick={() => setZoom(1)} title="Reset zoom" aria-label="Reset zoom to 100%">
+              {Math.round(zoom * 100)}%
+            </button>
+            <button className="ghost-btn" onClick={() => setZoom(zoom + 0.15)} title="Zoom in" aria-label="Zoom in">
+              <Icon name="plus" size={18} />
+            </button>
+          </div>
+
+          <div className="divider" />
+
           <button className="ghost-btn" title="Add page" onClick={() => void addPage(noteId, pages.at(-1)?.background ?? 'blank')}>
             <Icon name="plus" size={18} />
           </button>

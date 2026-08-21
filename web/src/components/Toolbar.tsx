@@ -17,11 +17,17 @@ const TOOLS: { id: ToolKind; icon: IconName; label: string; key: string }[] = [
   { id: 'hand', icon: 'hand', label: 'Pan', key: '0' },
 ]
 
+/**
+ * The tool slab. Two deliberate rows: what you draw with, then the properties
+ * of whatever is selected. Two rows is what keeps the slab narrow enough to
+ * read as an object resting on the desk rather than a bar stretched across the
+ * window. View controls (zoom, touch mode) live in the header instead, because
+ * they are about looking at the page rather than marking it.
+ */
 export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
   const {
     tool, setTool, penColor, setPenColor, penSize, setPenSize,
-    highlightColor, setHighlightColor, eraserSize, setEraserSize, zoom, setZoom,
-    fingerDraws, setTouchMode,
+    highlightColor, setHighlightColor, eraserSize, setEraserSize,
   } = useUI()
   const [, force] = useState(0)
   const toolsRef = useRef<HTMLDivElement>(null)
@@ -73,103 +79,89 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
 
   return (
     <div className="toolbar">
-      <div className="tools tools-pill" ref={toolsRef}>
-        {TOOLS.map(t => (
-          <button
-            key={t.id}
-            className={tool === t.id ? 'tool on' : 'tool'}
-            title={`${t.label}  (${t.key})`}
-            aria-label={t.label}
-            aria-pressed={tool === t.id}
-            onClick={() => setTool(t.id)}
-          >
-            <Icon name={t.icon} />
-          </button>
-        ))}
-        <button className="tool" title="Insert image" aria-label="Insert image" onClick={onInsertImage}>
-          <Icon name="image" />
-        </button>
-      </div>
-
-      <div className="divider" />
-
-      {tool === 'eraser' ? (
-        <div className="sizes">
-          {[8, 14, 24, 40].map(s => (
+      <div className="toolbar-row">
+        <div className="tools tools-pill" ref={toolsRef}>
+          {TOOLS.map(t => (
             <button
-              key={s}
-              className={eraserSize === s ? 'size on' : 'size'}
-              onClick={() => setEraserSize(s)}
-              title={`Eraser ${s}px`}
+              key={t.id}
+              className={tool === t.id ? 'tool on' : 'tool'}
+              title={`${t.label}  (${t.key})`}
+              aria-label={t.label}
+              aria-pressed={tool === t.id}
+              onClick={() => setTool(t.id)}
             >
-              <span style={{ width: s / 2.4 + 5, height: s / 2.4 + 5, background: 'none', border: '1.5px solid currentColor' }} />
+              <Icon name={t.icon} />
             </button>
           ))}
+          <button className="tool" title="Insert image" aria-label="Insert image" onClick={onInsertImage}>
+            <Icon name="image" />
+          </button>
         </div>
-      ) : inking ? (
-        <>
-          <div className="swatches">
-            {colors.map(c => (
-              <button
-                key={c}
-                className={activeColor === c ? 'swatch on' : 'swatch'}
-                style={{ background: c }}
-                onClick={() => setColor(c)}
-                title={c}
-                aria-label={`Colour ${c}`}
-              />
-            ))}
-            <label className="swatch custom" title="Custom colour">
-              <input type="color" value={activeColor} onChange={e => setColor(e.target.value)} />
-            </label>
-          </div>
+
+        <div className="divider" />
+
+        <div className="tools">
+          <button className="tool" onClick={() => void history.undo()} disabled={!history.canUndo} title="Undo  (Ctrl+Z)">
+            <Icon name="undo" />
+          </button>
+          <button className="tool" onClick={() => void history.redo()} disabled={!history.canRedo} title="Redo  (Ctrl+Shift+Z)">
+            <Icon name="redo" />
+          </button>
+        </div>
+      </div>
+
+      <div className="toolbar-row toolbar-props">
+        {tool === 'eraser' ? (
           <div className="sizes">
-            {PEN_SIZES.map(s => (
+            {[8, 14, 24, 40].map(s => (
               <button
                 key={s}
-                className={penSize === s ? 'size on' : 'size'}
-                onClick={() => setPenSize(s)}
-                title={`${s}px`}
+                className={eraserSize === s ? 'size on' : 'size'}
+                onClick={() => setEraserSize(s)}
+                title={`Eraser ${s}px`}
               >
-                <span style={{ width: s + 3, height: s + 3 }} />
+                <span
+                  style={{
+                    width: s / 2.4 + 5,
+                    height: s / 2.4 + 5,
+                    background: 'none',
+                    border: '1.5px solid currentColor',
+                  }}
+                />
               </button>
             ))}
           </div>
-        </>
-      ) : null}
-
-      <div className="divider" />
-
-      <div className="tools">
-        <button className="tool" onClick={() => void history.undo()} disabled={!history.canUndo} title="Undo  (Ctrl+Z)">
-          <Icon name="undo" />
-        </button>
-        <button className="tool" onClick={() => void history.redo()} disabled={!history.canRedo} title="Redo  (Ctrl+Shift+Z)">
-          <Icon name="redo" />
-        </button>
-      </div>
-
-      <div className="zoom">
-        <button
-          className={`tool ${fingerDraws ? '' : 'on'}`}
-          title={
-            fingerDraws
-              ? 'Finger draws. Tap for stylus-only, so your palm scrolls instead.'
-              : 'Stylus only. Fingers scroll and pinch; tap to let your finger draw.'
-          }
-          onClick={() => setTouchMode(fingerDraws ? 'stylus' : 'finger')}
-        >
-          <Icon name={fingerDraws ? 'hand' : 'pen'} size={18} />
-        </button>
-        <button className="tool" onClick={() => setZoom(zoom - 0.15)} title="Zoom out">
-          <Icon name="minus" size={18} />
-        </button>
-        <button className="zoom-value" onClick={() => setZoom(1)} title="Reset zoom" aria-label="Reset zoom to 100%">
-          {Math.round(zoom * 100)}%
-        </button>
-        <button className="tool" onClick={() => setZoom(zoom + 0.15)} title="Zoom in">
-          <Icon name="plus" size={18} />
-        </button>
+        ) : inking ? (
+          <>
+            <div className="swatches">
+              {colors.map(c => (
+                <button
+                  key={c}
+                  className={activeColor === c ? 'swatch on' : 'swatch'}
+                  style={{ background: c }}
+                  onClick={() => setColor(c)}
+                  title={c}
+                  aria-label={`Colour ${c}`}
+                />
+              ))}
+              <label className="swatch custom" title="Custom colour">
+                <input type="color" value={activeColor} onChange={e => setColor(e.target.value)} />
+              </label>
+            </div>
+            <div className="sizes">
+              {PEN_SIZES.map(s => (
+                <button
+                  key={s}
+                  className={penSize === s ? 'size on' : 'size'}
+                  onClick={() => setPenSize(s)}
+                  title={`${s}px`}
+                >
+                  <span style={{ width: s + 3, height: s + 3 }} />
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
     </div>
   )

@@ -169,7 +169,7 @@ body {
    keeps the reveal on the compositor instead of repainting a mask each frame. */
 @keyframes develop { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(0, -104%, 0); } }
 @keyframes arrive { from { opacity: 0; transform: translate3d(0, 8px, 0); } to { opacity: 1; transform: none; } }
-@keyframes island-in { from { opacity: 0; transform: translate3d(-50%, 10px, 0); } to { opacity: 1; transform: translate3d(-50%, 0, 0); } }
+@keyframes island-in { from { opacity: 0; transform: translate3d(0, -8px, 0); } to { opacity: 1; transform: none; } }
 @keyframes panel-in { from { opacity: 0; transform: translate3d(18px, 0, 0); } to { opacity: 1; transform: none; } }
 @keyframes pop { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
 @keyframes shimmer { to { transform: translate3d(320%, 0, 0); } }
@@ -214,7 +214,7 @@ button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 
 
 .ghost-btn { color: var(--fg-2); padding: 9px; border-radius: var(--r-sm); }
 .ghost-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
-.ghost-btn.tiny { padding: 6px; border-radius: var(--r-xs); }
+.ghost-btn.tiny { width: 30px; height: 30px; padding: 0; border-radius: var(--r-xs); }
 .ghost-btn.on { background: var(--accent-soft); color: var(--accent); }
 
 .solid-btn {
@@ -339,7 +339,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border-radius: var(--r-pill);
   flex: none;
 }
-.theme-seg button { padding: 6px; border-radius: var(--r-pill); color: var(--fg-3); }
+/* 36px rather than the 44px ideal: this is a header control and 44 would push
+   the whole bar to 64px+. Comfortably past the WCAG 2.2 AA floor of 24. */
+.theme-seg button { width: 36px; height: 36px; padding: 0; border-radius: var(--r-pill); color: var(--fg-3); }
 .theme-seg button:hover { color: var(--fg-2); }
 .theme-seg button.on { background: var(--surface); color: var(--accent); }
 
@@ -382,7 +384,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border: none;
   border-radius: var(--r-lg);
   color: var(--accent-ink);
-  background: linear-gradient(158deg, var(--nib-a), var(--accent-hi));
+  /* Starts at --accent, not the lighter --nib-a: white on #14947f is only
+     3.77:1, which fails AA for the sub-line. This end is 5.10:1. */
+  background: linear-gradient(158deg, var(--accent), var(--accent-hi));
   box-shadow: var(--lift-2);
 }
 .start-primary:hover { box-shadow: var(--lift-3); }
@@ -396,7 +400,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   letter-spacing: -.032em;
   line-height: 1.1;
 }
-.start-sub { font-size: 13.5px; font-weight: 400; max-width: 28ch; opacity: .82; }
+.start-sub { font-size: 13.5px; font-weight: 400; max-width: 28ch; }
 
 .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 14px; }
 .paper { padding: 0; flex-direction: column; gap: 9px; align-items: stretch; border-radius: var(--r-md); }
@@ -573,8 +577,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 main { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
-/* The positioned box the island and the status pill float inside. */
-.canvas-area { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+/* The desk. The tool slab rests on it and the pages sit below, so nothing
+   ever overlaps the writing surface. */
+.canvas-area {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--desk);
+}
 
 .empty-state { display: grid; place-items: center; height: 100%; color: var(--fg-3); }
 
@@ -605,29 +617,38 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* -------------------------------------------------------- the island -- */
 
-/* The tools are an object resting on the desk, not a band of chrome bolted to
-   the top of the window. Pages scroll underneath, so the sheet keeps the full
-   height of the viewport and the interface stops competing with the page. */
+/* The tools are an object resting on the desk, not a band of chrome bolted
+   across the window. It sits in the flow rather than floating: this is a
+   writing surface, and anything hovering over the page is a region the user
+   cannot write on. Looking like an object is not worth costing them the paper.
+
+   Two deliberate rows, so the slab stays narrow enough to read as an object
+   instead of stretching back into a bar. */
 .toolbar {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-island);
-  max-width: calc(100% - 28px);
+  flex: none;
+  align-self: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 14px 0 2px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 7px 10px;
-  background: var(--glass);
-  backdrop-filter: saturate(1.7) blur(16px);
-  -webkit-backdrop-filter: saturate(1.7) blur(16px);
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--surface);
   border-radius: var(--r-lg);
-  box-shadow: var(--lift-3);
-  flex-wrap: wrap;
-  justify-content: center;
+  box-shadow: var(--lift-2);
   animation: island-in var(--t-spread) var(--spread);
 }
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+/* The properties row only exists for tools that have properties, so it comes
+   and goes; it must not shove the page down when it does. */
+.toolbar-props { min-height: 30px; }
 
 /* Moment 1 — ink from contact. One pill behind the row rather than a background
    on the active button, so switching tools slides instead of blinking. Every
@@ -685,6 +706,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .size:hover span { transform: scale(1.15); }
 
 .zoom { display: flex; align-items: center; gap: 2px; }
+.head-actions .zoom { margin-right: 4px; }
 .zoom-value {
   min-width: 50px;
   padding: 6px 0;
@@ -695,18 +717,15 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .zoom-value:hover { color: var(--fg); background: var(--surface-2); }
 
 .status {
-  position: absolute;
-  top: 76px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-island);
-  padding: 8px 16px;
+  flex: none;
+  align-self: center;
+  margin: 6px 0 0;
+  padding: 7px 15px;
   background: var(--accent);
   color: var(--accent-ink);
   font-size: 13px;
   font-weight: 500;
   border-radius: var(--r-pill);
-  box-shadow: var(--lift-2);
   animation: arrive var(--t-spread) var(--spread);
 }
 
@@ -716,8 +735,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   flex: 1;
   overflow: auto;
   background: var(--desk);
-  /* Room for the island to float over, plus air under the last page. */
-  padding: 86px 0 96px;
+  padding: 20px 0 88px;
   -webkit-overflow-scrolling: touch;
 }
 .pages { margin: 0 auto; display: flex; flex-direction: column; gap: 26px; }
@@ -1036,10 +1054,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   .resume { grid-template-columns: 72px minmax(0, 1fr); gap: 14px; }
   .resume-go { display: none; }
   .home-section h2 { font-size: 19px; }
-  /* The island spans the width on a phone; there is no room for it to float. */
-  .toolbar { left: 14px; right: 14px; transform: none; max-width: none; justify-content: flex-start; }
-  .scroller { padding-top: 104px; }
-  .status { top: 116px; }
+  .toolbar { max-width: calc(100% - 16px); margin-top: 10px; }
 }
 
 @supports (-webkit-touch-callout: none) {

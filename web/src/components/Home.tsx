@@ -181,6 +181,15 @@ export function Home() {
   const [query, setQuery] = useState('')
   const [menuFor, setMenuFor] = useState<string | null>(null)
 
+  // The menu closes on an outside click, which leaves keyboard users with no
+  // way out of it. Escape is that way out.
+  useEffect(() => {
+    if (!menuFor) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMenuFor(null) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [menuFor])
+
   const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray(), []) ?? []
   const notebooks = useLiveQuery(() => db.notebooks.toArray(), []) ?? []
 
