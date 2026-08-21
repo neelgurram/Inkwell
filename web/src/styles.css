@@ -158,7 +158,6 @@ body {
 /* ------------------------------------------------------------ motion --- */
 
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* A sheet drops the last few pixels onto the desk. */
 @keyframes settle {
@@ -255,12 +254,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border: 1px solid color-mix(in srgb, var(--danger) 22%, transparent);
 }
 
-.spinner {
-  width: 12px; height: 12px; flex: none;
-  border: 2px solid var(--line-strong);
-  border-top-color: var(--accent);
-  border-radius: 50%;
-  animation: spin .8s linear infinite;
+/* Work in progress is the nib dipping and running ink. Like the recording
+   pulse, this loop reports live state and stops when the work does, which is
+   the only justification a loop gets. */
+.nib-busy { flex: none; display: block; }
+.nib-busy .nib-body { animation: nib-dip 1.2s var(--spread) infinite; }
+.nib-busy .nib-drop { animation: drip 1.2s var(--spread) infinite; }
+@keyframes nib-dip {
+  0%, 100% { transform: none; }
+  30% { transform: rotate(-8deg); }
 }
 
 /* ------------------------------------------------------------ brand --- */
@@ -420,6 +422,23 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   box-shadow: var(--lift-paper);
 }
 .thumb-canvas { width: 100%; height: 100%; display: block; object-fit: cover; object-position: top; }
+
+/* The hover replay sits directly over the still and cross-fades in, so the
+   sheet never blinks between the two. */
+.thumb-live { display: block; position: absolute; inset: 0; }
+.thumb-replay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: top;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--t-contact) var(--contact);
+}
+.thumb-replay.on { opacity: 1; }
 
 /* Moment 2 — develop. The wash sits over the sheet and slides off the top the
    moment a real render replaces the placeholder. :has() fires on the img
@@ -1072,3 +1091,117 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   }
   .thumb::after { display: none; }
 }
+
+/* ============================================================ classes ==== */
+
+/* A class is a folder of notes and a drop target. Chrome rule: bordered panel,
+   no shadow — until it is being dragged over, when it lifts to say "release
+   here" and the border becomes the accent. */
+
+.class-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.class-card {
+  position: relative;
+  gap: 9px;
+  padding: 9px 13px;
+  border-color: var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--fg-2);
+  font-weight: 500;
+}
+.class-card:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
+.class-card.on {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent);
+}
+
+.class-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--class-hue, var(--accent));
+  flex: none;
+}
+.class-name { white-space: nowrap; }
+.class-count {
+  font-variant-numeric: tabular-nums;
+  font-size: 12.5px;
+  color: var(--fg-3);
+  min-width: 14px;
+  text-align: right;
+}
+.class-card.on .class-count { color: inherit; opacity: .8; }
+
+.class-more {
+  display: inline-flex;
+  margin: -4px -6px -4px 0;
+  padding: 4px;
+  border-radius: var(--r-xs);
+  color: var(--fg-3);
+  opacity: 0;
+  transition: opacity var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
+}
+.class-card:hover .class-more, .class-card:focus-within .class-more { opacity: 1; }
+.class-more:hover { background: var(--surface-2); color: var(--fg); }
+
+.class-card.new { border-style: dashed; color: var(--fg-3); }
+.class-card.new:hover { color: var(--accent); border-color: var(--accent); }
+
+/* While a tile is in the air, every class says so — a still target is hard to
+   aim at on a touchscreen. */
+.class-row.is-dropping .class-card[data-drop-id] {
+  border-color: var(--accent-ring);
+  border-style: dashed;
+}
+.class-row.is-dropping .class-card.over {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+  box-shadow: var(--lift-2);
+  transform: translateY(-2px);
+}
+
+.note-card.is-dragging { opacity: .38; }
+
+/* Follows the pointer. Never a drop target itself, or elementFromPoint would
+   only ever find this. */
+.drag-ghost {
+  position: fixed;
+  z-index: var(--z-menu);
+  pointer-events: none;
+  transform: translate(-50%, -140%) rotate(-2deg);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 220px;
+  padding: 8px 13px;
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--fg);
+  font-size: 13.5px;
+  font-weight: 500;
+  box-shadow: var(--lift-3);
+  animation: pop 120ms var(--contact);
+}
+.drag-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.menu-label {
+  padding: 7px 10px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--fg-3);
+}
+.menu-sep { height: 1px; margin: 5px 6px; background: var(--line); }

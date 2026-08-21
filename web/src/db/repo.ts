@@ -75,6 +75,22 @@ export async function setNotebookFolder(id: string, folderId: string | null) {
   await enqueue('notebooks', id)
 }
 
+/**
+ * Removes a class without touching the work inside it: its notes are moved to
+ * another class first. Classes are organisation, and deleting a folder should
+ * never be a way to lose a semester — `deleteNotebook` below cascades into the
+ * notes and exists only for genuinely destructive intent.
+ */
+export async function deleteClassKeepingNotes(id: string): Promise<number> {
+  const notes = await db.notes.where('notebookId').equals(id).toArray()
+  let home = (await db.notebooks.toArray()).find(n => n.id !== id)
+  if (!home) home = await createNotebook('My Notes')
+  for (const n of notes) await moveNote(n.id, home.id)
+  await db.notebooks.delete(id)
+  await enqueue('notebooks', id, 'delete')
+  return notes.length
+}
+
 export async function deleteNotebook(id: string) {
   const notes = await db.notes.where('notebookId').equals(id).toArray()
   for (const n of notes) await deleteNote(n.id)

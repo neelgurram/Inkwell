@@ -2,16 +2,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
 import {
-  createNote, createNotebook, deleteNote, duplicateNote, renameNote,
+  createNote, createNotebook, deleteClassKeepingNotes, deleteNote, duplicateNote,
+  moveNote, renameNote, renameNotebook,
 } from '../db/repo'
+import { useNoteDrag } from '../hooks/useNoteDrag'
 import { useUI } from '../state/store'
 import { TEMPLATES, paintPaper } from '../templates'
 import { composePage } from '../pdf/compose'
+import { drawStroke } from '../ink/render'
 import { InkwellMark, Wordmark } from '../brand/Logo'
 import { Icon } from './Icon'
 import { CloudStatus } from './CloudStatus'
 import type { ThemeMode } from '../state/theme'
-import type { Note, PageBackground } from '../types'
+import type { Note, PageBackground, Stroke } from '../types'
 
 const A4_RATIO = 1754 / 1240
 
@@ -42,9 +45,23 @@ function TemplateThumb({ background }: { background: PageBackground }) {
   return <canvas ref={ref} className="thumb-canvas" />
 }
 
-/** Live preview of a real note's first page, ink and all. */
+/**
+ * Live preview of a real note's first page, ink and all.
+ *
+ * On hover it stops being a picture and rewrites itself: strokes are stored as
+ * timestamped points, so the note can be redrawn in the order it was written.
+ * That makes the preview a better preview -- you see what is on the page and
+ * how it was built -- and it is the one animation here that no other app could
+ * copy, because it runs on the app's own data rather than on decoration.
+ *
+ * Strokes are appended to the canvas frame by frame rather than the whole set
+ * being redrawn each time, so the cost is linear in stroke count, not squared.
+ */
 function NoteThumb({ noteId }: { noteId: string }) {
   const [url, setUrl] = useState<string | null>(null)
+  const canvasRef = useRef<HTMLCanvasElement>(null)
+  const strokesRef = useRef<Stroke[] | null>(null)
+  const rafRef = useRef(0)
   const page = useLiveQuery(
     () => db.pages.where('noteId').equals(noteId).sortBy('index').then(p => p[0]),
     [noteId],
@@ -72,10 +89,60 @@ function NoteThumb({ noteId }: { noteId: string }) {
     }
   }, [page?.id, page?.background, strokeCount])
 
+  useEffect(() => () => cancelAnimationFrame(rafRef.current), [])
+
+  const replay = async () => {
+    const canvas = canvasRef.current
+    // A PDF page's ink sits on a scan this canvas cannot repaint, so replaying
+    // it would float the annotations on blank white. Leave those as stills.
+    if (!canvas || !page || page.background === 'pdf') return
+    if (!window.matchMedia?.('(hover: hover)').matches) return
+    if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return
+
+    if (!strokesRef.current) {
+      const found = await db.strokes.where('pageId').equals(page.id).toArray()
+      strokesRef.current = found.sort((a, b) => a.createdAt - b.createdAt)
+    }
+    const strokes = strokesRef.current
+    if (!strokes.length) return
+
+    const scale = canvas.width / page.width
+    const ctx = canvas.getContext('2d')!
+    ctx.setTransform(scale, 0, 0, scale, 0, 0)
+    paintPaper(ctx, page.background, page.width, page.height)
+    canvas.classList.add('on')
+
+    // Always about 900ms, whether the note holds twelve strokes or twelve
+    // hundred: the pace is the note's, the duration is the interface's.
+    const perFrame = Math.max(1, Math.ceil(strokes.length / 54))
+    let i = 0
+    const step = () => {
+      for (let n = 0; n < perFrame && i < strokes.length; n++, i++) drawStroke(ctx, strokes[i])
+      if (i < strokes.length) rafRef.current = requestAnimationFrame(step)
+    }
+    rafRef.current = requestAnimationFrame(step)
+  }
+
+  const stopReplay = () => {
+    cancelAnimationFrame(rafRef.current)
+    canvasRef.current?.classList.remove('on')
+  }
+
   // Until the page has been composed, hold its exact shape and shimmer, rather
   // than collapsing the grid or spinning a disc over it.
   if (!url) return <div className="thumb-canvas thumb-empty" />
-  return <img className="thumb-canvas" src={url} alt="" />
+  return (
+    <span className="thumb-live" onPointerEnter={() => void replay()} onPointerLeave={stopReplay}>
+      <img className="thumb-canvas" src={url} alt="" />
+      <canvas
+        ref={canvasRef}
+        className="thumb-replay"
+        width={300}
+        height={Math.round(300 * A4_RATIO)}
+        aria-hidden="true"
+      />
+    </span>
+  )
 }
 
 const THEMES: { id: ThemeMode; icon: 'sun' | 'monitor' | 'moon'; label: string }[] = [
@@ -108,16 +175,24 @@ function ThemePicker() {
  *  render lands -- driven from CSS by the image appearing, so there is no
  *  observer and no per-card stagger. */
 function NoteCard({
-  note, menuOpen, onMenu, onOpen,
+  note, menuOpen, onMenu, onOpen, onDragStart, isDragging, classes, onMoveTo,
 }: {
   note: Note
   menuOpen: boolean
   onMenu: (id: string | null) => void
   onOpen: (note: Note) => void
+  onDragStart: (e: React.PointerEvent, id: string, label: string) => void
+  isDragging: boolean
+  classes: { id: string; name: string }[]
+  onMoveTo: (noteId: string, classId: string) => void
 }) {
   return (
-    <div className="note-card">
-      <button className="note-open" onClick={() => onOpen(note)}>
+    <div className={`note-card ${isDragging ? 'is-dragging' : ''}`}>
+      <button
+        className="note-open"
+        onPointerDown={e => onDragStart(e, note.id, note.title)}
+        onClick={() => onOpen(note)}
+      >
         <div className="thumb">
           <NoteThumb noteId={note.id} />
         </div>
@@ -159,6 +234,25 @@ function NoteCard({
           >
             Duplicate
           </button>
+          {classes.filter(c => c.id !== note.notebookId).length > 0 && (
+            <>
+              <div className="menu-label">Move to class</div>
+              {classes
+                .filter(c => c.id !== note.notebookId)
+                .map(c => (
+                  <button
+                    key={c.id}
+                    onClick={() => {
+                      onMoveTo(note.id, c.id)
+                      onMenu(null)
+                    }}
+                  >
+                    {c.name}
+                  </button>
+                ))}
+              <div className="menu-sep" />
+            </>
+          )}
           <button
             className="danger"
             onClick={async () => {
@@ -192,20 +286,39 @@ export function Home() {
 
   const notes = useLiveQuery(() => db.notes.orderBy('updatedAt').reverse().toArray(), []) ?? []
   const notebooks = useLiveQuery(() => db.notebooks.toArray(), []) ?? []
+  const [classId, setClassId] = useState<string | null>(null)
+
+  // A class that has just been deleted must not keep filtering the grid.
+  useEffect(() => {
+    if (classId && !notebooks.some(n => n.id === classId)) setClassId(null)
+  }, [classId, notebooks])
+
+  const countFor = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const n of notes) m.set(n.notebookId, (m.get(n.notebookId) ?? 0) + 1)
+    return m
+  }, [notes])
+
+  const { drag, startDrag } = useNoteDrag({
+    onDrop: (noteId, targetClassId) => void moveNote(noteId, targetClassId),
+  })
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return notes
-    return notes.filter(
+    // Searching looks everywhere; a class filter only narrows the browse view.
+    const scoped = q || !classId ? notes : notes.filter(n => n.notebookId === classId)
+    if (!q) return scoped
+    return scoped.filter(
       n =>
         n.title.toLowerCase().includes(q) ||
         (n.transcript ?? '').toLowerCase().includes(q) ||
         (n.tags ?? []).some(t => t.includes(q)),
     )
-  }, [notes, query])
+  }, [notes, query, classId])
 
   const start = async (background: PageBackground) => {
-    const nb = notebooks[0] ?? (await createNotebook('My Notes'))
+    const nb =
+      notebooks.find(n => n.id === classId) ?? notebooks[0] ?? (await createNotebook('My Notes'))
     const note = await createNote(nb.id, 'Untitled')
     const first = (await db.pages.where('noteId').equals(note.id).sortBy('index'))[0]
     if (first) await db.pages.update(first.id, { background })
@@ -285,7 +398,83 @@ export function Home() {
 
         <section className="home-section">
           <div className="section-head">
-            <h2>{query ? 'Results' : 'All notes'}</h2>
+            <h2>Classes</h2>
+            <span className="section-note">
+              {drag ? 'Drop it on a class' : 'Hold a note, then drag it onto a class'}
+            </span>
+          </div>
+
+          <div className={`class-row ${drag ? 'is-dropping' : ''}`}>
+            <button
+              className={`class-card all ${classId === null ? 'on' : ''}`}
+              onClick={() => setClassId(null)}
+            >
+              <span className="class-name">All notes</span>
+              <span className="class-count">{notes.length}</span>
+            </button>
+
+            {notebooks.map(nb => (
+              <button
+                key={nb.id}
+                data-drop-id={nb.id}
+                className={`class-card ${classId === nb.id ? 'on' : ''} ${drag?.overId === nb.id ? 'over' : ''}`}
+                style={{ '--class-hue': nb.color } as React.CSSProperties}
+                onClick={() => setClassId(classId === nb.id ? null : nb.id)}
+                onDoubleClick={async () => {
+                  const name = window.prompt('Class name', nb.name)
+                  if (name?.trim()) await renameNotebook(nb.id, name.trim())
+                }}
+              >
+                <span className="class-dot" />
+                <span className="class-name">{nb.name}</span>
+                <span className="class-count">{countFor.get(nb.id) ?? 0}</span>
+                <span
+                  className="class-more"
+                  role="button"
+                  tabIndex={0}
+                  title="Rename or delete"
+                  onClick={async e => {
+                    e.stopPropagation()
+                    const action = window.prompt(
+                      `“${nb.name}” — type rename or delete`, 'rename')?.trim().toLowerCase()
+                    if (action === 'rename') {
+                      const name = window.prompt('Class name', nb.name)
+                      if (name?.trim()) await renameNotebook(nb.id, name.trim())
+                    } else if (action === 'delete') {
+                      const n = countFor.get(nb.id) ?? 0
+                      if (confirm(`Delete “${nb.name}”? Its ${n} note(s) move to another class — nothing is lost.`)) {
+                        await deleteClassKeepingNotes(nb.id)
+                      }
+                    }
+                  }}
+                >
+                  <Icon name="more" size={15} />
+                </span>
+              </button>
+            ))}
+
+            <button
+              className="class-card new"
+              onClick={async () => {
+                const name = window.prompt('New class name', '')
+                if (name?.trim()) setClassId((await createNotebook(name.trim())).id)
+              }}
+            >
+              <Icon name="plus" size={16} />
+              <span className="class-name">New class</span>
+            </button>
+          </div>
+        </section>
+
+        <section className="home-section">
+          <div className="section-head">
+            <h2>
+              {query
+                ? 'Results'
+                : classId
+                  ? notebooks.find(n => n.id === classId)?.name ?? 'Notes'
+                  : 'All notes'}
+            </h2>
             {!!filtered.length && (
               <span className="section-note">
                 {filtered.length} {filtered.length === 1 ? 'note' : 'notes'}
@@ -302,6 +491,10 @@ export function Home() {
                   menuOpen={menuFor === note.id}
                   onMenu={setMenuFor}
                   onOpen={open}
+                  onDragStart={startDrag}
+                  isDragging={drag?.id === note.id}
+                  classes={notebooks}
+                  onMoveTo={(nId, cId) => void moveNote(nId, cId)}
                 />
               ))}
             </div>
@@ -336,6 +529,13 @@ export function Home() {
           <CloudStatus />
         </section>
       </main>
+
+      {drag && (
+        <div className="drag-ghost" style={{ left: drag.x, top: drag.y }} aria-hidden="true">
+          <Icon name="pages" size={15} />
+          <span>{drag.label || 'Untitled'}</span>
+        </div>
+      )}
     </div>
   )
 }
