@@ -1,4 +1,16 @@
-# Inkwell
+# Sedge
+
+> Papyrus is a sedge: *Cyperus papyrus*, the riverside plant the first paper
+> was made from. The app was called Inkwell until the name turned out to be
+> well used elsewhere.
+>
+> The rename is brand-only. Every identifier that addresses stored data still
+> reads `inkwell` on purpose — the IndexedDB database name, the `inkwell.*`
+> localStorage keys, the `app` tag inside backup files, the Supabase bucket,
+> and the `inkwell.*` Jarvis bus topics. Those are storage and wire contracts,
+> not branding: renaming them would not migrate anything, it would silently
+> point the app at an empty database and drop every existing note, backup and
+> integration on the floor.
 
 A Notability-style handwriting app that runs in the browser, installs to the iPad Home
 Screen as a PWA, and has an AI layer that reads your handwriting back to you.
@@ -240,7 +252,7 @@ timings intact) and from the cloud.
 
 `web/src/jarvis/bridge.ts` is the seam, and it is dormant unless `VITE_JARVIS_URL` is set.
 Jarvis runs a FastAPI host on `:8020` whose modules share one WebSocket event bus carrying
-`{"topic", "data"}` frames; Inkwell joins that bus as another client.
+`{"topic", "data"}` frames; Sedge joins that bus as another client.
 
 ```bash
 # web/.env

@@ -1,5 +1,6 @@
 export type ThemeMode = 'light' | 'dark' | 'system'
 
+/** Pre-rename key, kept so the choice survives the move to Sedge. */
 const KEY = 'inkwell.theme'
 
 export function loadTheme(): ThemeMode {

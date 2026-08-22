@@ -18,6 +18,10 @@ export class InkwellDB extends Dexie {
   syncQueue!: Table<SyncOp, number>
 
   constructor() {
+    // Stays 'inkwell' through the rename to Sedge. This string is the
+    // IndexedDB database name: changing it does not migrate anything, it
+    // silently opens a different, empty database and every existing user
+    // loses every note. The brand is the app's name, not its storage key.
     super('inkwell')
     this.version(1).stores({
       folders: 'id, parentId, name, createdAt',

@@ -25,6 +25,7 @@ export const syncEnabled = Boolean(URL_BASE && ANON)
  *
  * Treat it like a password — anyone with it and the anon key can read the vault.
  */
+/** Pre-rename key. Changing it would strand every existing vault. */
 const VAULT_KEY = 'inkwell.vault'
 
 export function vaultId(): string {

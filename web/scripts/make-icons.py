@@ -1,18 +1,19 @@
 """
-Render the Inkwell nib to the PWA icon PNGs.
+Render the Sedge mark to the PWA icon PNGs.
 
     python scripts/make-icons.py      (from web/, needs Pillow)
 
-The mark is authored once as the SEGMENTS below and mirrored into
+The mark is authored once as the curves below and mirrored into
 public/favicon.svg and src/brand/Logo.tsx. This re-derives the geometry from the
 same control points, flattens the cubics, supersamples 4x and downsamples with
 Lanczos. Run it again whenever the mark changes, and copy the printed transform
 into favicon.svg so all three stay in step.
 
-Shape notes: the silhouette has to read as a fountain-pen nib, not a map pin.
-That difference is entirely in the proportions -- wide flat shoulders across the
-top, then a long taper to a sharp point, with the slit running almost the whole
-way down. A domed top over a short taper is a pin.
+Shape notes: a sedge blade, because papyrus is a sedge -- the riverside plant
+the first paper was made from. Sedges have edges (that is the botanical
+mnemonic: triangular stems, unlike round rushes), so the blade is drawn hard and
+tapering rather than soft and rounded. It is close kin to a pen nib, which is
+the point: the silhouette carries over from the old mark, the meaning changes.
 """
 from pathlib import Path
 
@@ -25,14 +26,18 @@ OUT = Path(__file__).resolve().parent.parent / "public" / "icons"
 SS = 4
 BASE = 512
 
-# The nib outline, in the 32-unit authoring space, as cubic beziers.
-SEGMENTS = [
-    ((6.2, 8.5), (8.5, 3.2), (23.5, 3.2), (25.8, 8.5)),       # shoulders
-    ((25.8, 8.5), (26.0, 13.0), (21.5, 23.0), (16.0, 30.4)),  # right taper
-    ((16.0, 30.4), (10.5, 23.0), (6.0, 13.0), (6.2, 8.5)),    # left taper
+# The blade outline, in the 32-unit authoring space, as cubic beziers.
+# Base sits low and left; the tip leans right, the way a blade bends under
+# its own weight.
+BLADE = [
+    ((13.0, 29.5), (12.6, 20.5), (15.4, 10.0), (21.5, 3.2)),   # inner edge, base -> tip
+    ((21.5, 3.2), (22.6, 12.5), (19.5, 23.0), (13.0, 29.5)),   # outer edge, tip -> base
 ]
-HOLE = (16.0, 11.2, 2.5)                 # cx, cy, r
-SLIT = (15.15, 14.0, 16.85, 28.4, 0.85)  # x0, y0, x1, y1, r
+# The midrib, cut straight out of the blade so it works on any background.
+RIB = [
+    ((13.6, 28.3), (15.0, 21.5), (18.8, 12.0), (21.0, 4.5)),
+    ((21.0, 4.5), (19.9, 12.4), (16.6, 22.0), (13.6, 28.3)),
+]
 
 
 def cubic(p0, c1, c2, p3, steps=200):
@@ -47,26 +52,28 @@ def cubic(p0, c1, c2, p3, steps=200):
     return out
 
 
-raw = []
-for seg in SEGMENTS:
-    raw.extend(cubic(*seg)[:-1])
+def flatten(segments):
+    pts = []
+    for seg in segments:
+        pts.extend(cubic(*seg)[:-1])
+    return pts
 
-# Fit the true outline bbox into the tile, so the mark is optically centred
-# rather than centred on its nominal control points.
-xs = [p[0] for p in raw]
-ys = [p[1] for p in raw]
+
+blade = flatten(BLADE)
+rib = flatten(RIB)
+
+xs = [p[0] for p in blade]
+ys = [p[1] for p in blade]
 bx0, bx1, by0, by1 = min(xs), max(xs), min(ys), max(ys)
-print(f"nib bbox in 32-space: x {bx0:.2f}..{bx1:.2f}  y {by0:.2f}..{by1:.2f}")
+print(f"blade bbox in 32-space: x {bx0:.2f}..{bx1:.2f}  y {by0:.2f}..{by1:.2f}")
 
 size = BASE * SS
-inset = 0.19 * size                       # padding inside the tile
+inset = 0.20 * size
 fit = (size - 2 * inset) / max(bx1 - bx0, by1 - by0)
 tx = (size - (bx1 - bx0) * fit) / 2 - bx0 * fit
 ty = (size - (by1 - by0) * fit) / 2 - by0 * fit
-
-# The same transform expressed for the 64-unit favicon.svg viewBox.
-print(f"favicon transform: translate({tx / (size / 64):.2f} {ty / (size / 64):.2f}) "
-      f"scale({fit / (size / 64):.3f})")
+print(f"favicon transform: translate({tx/(size/64):.2f} {ty/(size/64):.2f}) "
+      f"scale({fit/(size/64):.3f})")
 
 
 def pt(x, y):
@@ -76,17 +83,8 @@ def pt(x, y):
 img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
 d = ImageDraw.Draw(img)
 d.rounded_rectangle([0, 0, size - 1, size - 1], radius=15.0 / 64.0 * size, fill=TILE)
-d.polygon([pt(*p) for p in raw], fill=INK)
-
-# Breather hole and slit are cut back to the tile colour, matching the evenodd
-# cut-outs in the SVG.
-hx, hy = pt(HOLE[0], HOLE[1])
-hr = HOLE[2] * fit
-d.ellipse([hx - hr, hy - hr, hx + hr, hy + hr], fill=TILE)
-
-sx0, sy0 = pt(SLIT[0], SLIT[1])
-sx1, sy1 = pt(SLIT[2], SLIT[3])
-d.rounded_rectangle([sx0, sy0, sx1, sy1], radius=SLIT[4] * fit, fill=TILE)
+d.polygon([pt(*p) for p in blade], fill=INK)
+d.polygon([pt(*p) for p in rib], fill=TILE)
 
 for px in (192, 512):
     dest = OUT / f"icon-{px}.png"

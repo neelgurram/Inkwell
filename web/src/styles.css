@@ -65,8 +65,8 @@
   --good: #2f7d4f;
   --warn: #a9640c;
 
-  --nib-a: #14947f;
-  --nib-b: #0b6455;
+  --mark-a: #14947f;
+  --mark-b: #0b6455;
 
   /* Shadows carry the neutral's hue. Pure black over a cool grey reads as dirt. */
   --lift-2: 0 2px 5px rgb(19 28 40 / .07), 0 14px 30px -10px rgb(19 28 40 / .2);
@@ -103,8 +103,8 @@
   --good: #6ecb92;
   --warn: #efb257;
 
-  --nib-a: #45d9bb;
-  --nib-b: #17907a;
+  --mark-a: #45d9bb;
+  --mark-b: #17907a;
 
   --lift-2: 0 2px 6px rgb(0 0 0 / .45), 0 16px 34px -10px rgb(0 0 0 / .55);
   --lift-3: 0 6px 14px rgb(0 0 0 / .5), 0 34px 68px -18px rgb(0 0 0 / .7);
@@ -271,10 +271,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* Work in progress is the nib dipping and running ink. Like the recording
    pulse, this loop reports live state and stops when the work does, which is
    the only justification a loop gets. */
-.nib-busy { flex: none; display: block; }
-.nib-busy .nib-body { animation: nib-dip 1.2s var(--spread) infinite; }
-.nib-busy .nib-drop { animation: drip 1.2s var(--spread) infinite; }
-@keyframes nib-dip {
+.mark-busy { flex: none; display: block; }
+.mark-busy .mark-blade { animation: mark-sway 1.2s var(--spread) infinite; }
+.mark-busy .mark-drop { animation: drip 1.2s var(--spread) infinite; }
+@keyframes mark-sway {
   0%, 100% { transform: none; }
   30% { transform: rotate(-8deg); }
 }
@@ -297,25 +297,25 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   letter-spacing: -.03em;
   color: var(--fg);
 }
-.nib { overflow: visible; }
-.nib-body {
-  transform-origin: 16px 30px;
+.mark { overflow: visible; }
+.mark-blade {
+  transform-origin: 13px 29.5px;
   transition: transform var(--t-spread) var(--spread);
 }
-.nib-drop { opacity: 0; }
+.mark-drop { opacity: 0; }
 
 /* The nib charges with ink once, on load. dasharray is the full slit length so
    the stroke wipes downward from the breather hole to the point. */
-.nib-charge {
-  stroke-dasharray: 12.6;
-  stroke-dashoffset: 12.6;
-  animation: charge 900ms var(--spread) 220ms forwards;
+.mark-rib {
+  stroke-dasharray: 27;
+  stroke-dashoffset: 27;
+  animation: draw-rib 900ms var(--spread) 220ms forwards;
 }
-@keyframes charge { to { stroke-dashoffset: 0; } }
-.lockup:hover .nib-body,
-.mark-btn:hover .nib-body { transform: rotate(-9deg); }
-.lockup:hover .nib-drop,
-.mark-btn:hover .nib-drop { animation: drip 900ms var(--spread); }
+@keyframes draw-rib { to { stroke-dashoffset: 0; } }
+.lockup:hover .mark-blade,
+.mark-btn:hover .mark-blade { transform: rotate(-7deg); }
+.lockup:hover .mark-drop,
+.mark-btn:hover .mark-drop { animation: drip 900ms var(--spread); }
 
 /* ============================================================== home ==== */
 
@@ -414,15 +414,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border: none;
   border-radius: var(--r-lg);
   color: var(--accent-ink);
-  /* Starts at --accent, not the lighter --nib-a: white on #14947f is only
+  /* Starts at --accent, not the lighter --mark-a: white on #14947f is only
      3.77:1, which fails AA for the sub-line. This end is 5.10:1. */
   background: linear-gradient(158deg, var(--accent), var(--accent-hi));
   box-shadow: var(--lift-2);
 }
 .start-primary:hover { box-shadow: var(--lift-3); }
 .start-primary:active:not(:disabled) { transform: scale(.99); }
-.start-primary .nib { position: absolute; top: 22px; left: 24px; transition: transform var(--t-spread) var(--spread); }
-.start-primary:hover .nib { transform: translate3d(0, -3px, 0) rotate(-8deg); }
+.start-primary .mark { position: absolute; top: 22px; left: 24px; transition: transform var(--t-spread) var(--spread); }
+.start-primary:hover .mark { transform: translate3d(0, -3px, 0) rotate(-8deg); }
 .start-title {
   font-family: var(--font-display);
   font-size: 25px;
@@ -604,7 +604,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   border-radius: var(--r-lg);
   background: var(--surface-2);
 }
-.blank-slate .nib { opacity: .5; margin-bottom: 8px; }
+.blank-slate .mark { opacity: .5; margin-bottom: 8px; }
 
 /* A pen flourish that signs itself once the empty state appears. It is the only
    purely decorative mark in the app, and it earns the spot because an empty

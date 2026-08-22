@@ -117,6 +117,8 @@ export async function exportBackup(onProgress?: (step: string) => void): Promise
   )
 
   const payload = {
+    // Kept through the rename: this tag is what identifies a restorable
+    // file, so changing it would reject every backup written before it.
     app: 'inkwell',
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
@@ -169,7 +171,7 @@ export interface RestoreReport {
 export async function importBackup(file: File | Blob): Promise<RestoreReport> {
   const text = await (file instanceof Blob ? file.text() : Promise.resolve(String(file)))
   const data = JSON.parse(text)
-  if (data.app !== 'inkwell') throw new Error('That does not look like an Inkwell backup.')
+  if (data.app !== 'inkwell') throw new Error('That does not look like a Sedge backup.')
 
   const report: RestoreReport = { notes: 0, pages: 0, strokes: 0, recordings: 0, skipped: 0 }
 

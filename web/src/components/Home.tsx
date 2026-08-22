@@ -11,7 +11,7 @@ import { useUI } from '../state/store'
 import { TEMPLATES, paintPaper } from '../templates'
 import { composePage } from '../pdf/compose'
 import { drawStroke } from '../ink/render'
-import { InkwellMark, Wordmark } from '../brand/Logo'
+import { SedgeMark, Wordmark } from '../brand/Logo'
 import { Icon } from './Icon'
 import { CloudStatus } from './CloudStatus'
 import { dueCount } from '../study/scheduler'
@@ -397,7 +397,7 @@ export function Home() {
           </div>
           <div className="start">
             <button className="start-primary" onClick={() => void start(blank.id)}>
-              <InkwellMark size={30} />
+              <SedgeMark size={30} />
               <span className="start-title">New note</span>
               <span className="start-sub">
                 A blank sheet, your pen, and audio that lines up with what you wrote.
@@ -541,7 +541,7 @@ export function Home() {
             </div>
           ) : query ? (
             <div className="blank-slate">
-              <InkwellMark size={34} />
+              <SedgeMark size={34} />
               <h3>Nothing matches “{query}”</h3>
               <p>
                 Search covers titles, tags and anything transcribed. Handwriting has to be read
@@ -550,7 +550,7 @@ export function Home() {
             </div>
           ) : (
             <div className="blank-slate">
-              <InkwellMark size={34} />
+              <SedgeMark size={34} />
               <h3>Your desk is clear</h3>
               <svg className="flourish" width="180" height="26" viewBox="0 0 180 26" fill="none" aria-hidden="true">
                 <path

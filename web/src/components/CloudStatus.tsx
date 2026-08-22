@@ -5,7 +5,7 @@ import {
   downloadBackup, importBackup, lastAutoBackupAt, readAutoBackup,
   requestPersistence, writeAutoBackup, type StorageState,
 } from '../db/backup'
-import { InkwellMark } from '../brand/Logo'
+import { SedgeMark } from '../brand/Logo'
 
 /** Library-level status: what the background indexer is doing, and the state of
  *  cloud backup — including the vault id, which is the only thing that makes a
@@ -162,7 +162,7 @@ export function CloudStatus() {
               : 'Notes indexed for search'}
         </span>
         {indexer.status === 'working' && (
-          <span className="nib-busy"><InkwellMark size={14} /></span>
+          <span className="mark-busy"><SedgeMark size={14} /></span>
         )}
       </div>
 

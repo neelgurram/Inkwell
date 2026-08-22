@@ -4,7 +4,7 @@ import { useUI } from '../state/store'
 import {
   describeInterval, dueCards, gradeCard, interleave, nextDueAt, nextSchedule,
 } from '../study/scheduler'
-import { InkwellMark } from '../brand/Logo'
+import { SedgeMark } from '../brand/Logo'
 import { Icon } from './Icon'
 import type { Flashcard } from '../types'
 
@@ -110,7 +110,7 @@ export function Review() {
     <div className="review">
       <header className="review-head">
         <button className="ghost-btn mark-btn" onClick={goHome} title="All notes" aria-label="All notes">
-          <InkwellMark size={22} />
+          <SedgeMark size={22} />
         </button>
         <h1>Today's review</h1>
         <span className="review-count">{queue ? `${remaining} left` : ''}</span>

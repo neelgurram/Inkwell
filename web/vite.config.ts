@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Inkwell',
-        short_name: 'Inkwell',
+        name: 'Sedge',
+        short_name: 'Sedge',
         description: 'Handwritten notes, PDF annotation, audio-synced recording and AI, all offline-first.',
         theme_color: '#0d1117',
         background_color: '#0d1117',

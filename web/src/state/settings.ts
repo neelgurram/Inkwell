@@ -1,6 +1,7 @@
 /** Small persisted-settings helper. These are device preferences, not note
  *  data, so they live in localStorage rather than IndexedDB and never sync. */
 
+/** Pre-rename key, kept so settings survive the move to Sedge. */
 const KEY = 'inkwell.settings'
 
 export interface Settings {
