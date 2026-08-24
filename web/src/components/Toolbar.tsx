@@ -24,9 +24,20 @@ const TOOLS: { id: ToolKind; icon: IconName; label: string; key: string }[] = [
  * window. View controls (zoom, touch mode) live in the header instead, because
  * they are about looking at the page rather than marking it.
  */
+/**
+ * Three settings rather than a switch, because "steadier" is a trade and the
+ * right amount of it depends on the pen. Strong visibly rounds tight corners;
+ * off is right for a pen with a real digitiser.
+ */
+const ASSIST_LEVELS = [
+  ['off', 'Raw', 'No steadying: exactly what the stylus reports'],
+  ['light', 'Steady', 'Takes the wobble out of a shaky stylus (recommended)'],
+  ['strong', 'Extra', 'For a very noisy pen or an unsteady hand'],
+] as const
+
 export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
   const {
-    tool, setTool, penColor, setPenColor, penSize, setPenSize,
+    tool, setTool, penColor, setPenColor, penSize, setPenSize, settings, setAssist,
     highlightColor, setHighlightColor, eraserSize, setEraserSize,
   } = useUI()
   const [, force] = useState(0)
@@ -170,6 +181,26 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
                 </button>
               ))}
             </div>
+            {tool === 'pen' && (
+              <>
+                <div className="divider" />
+                {/* Sits with the pen, because it is a property of the pen. A
+                    stylus that wobbles is the reason handwriting looks shaky,
+                    and this is where you are already looking when it does. */}
+                <div className="assist" role="group" aria-label="Handwriting assist">
+                  {ASSIST_LEVELS.map(([level, label, hint]) => (
+                    <button
+                      key={level}
+                      className={settings.assist === level ? 'assist-btn on' : 'assist-btn'}
+                      onClick={() => setAssist(level)}
+                      title={hint}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         ) : null}
       </div>

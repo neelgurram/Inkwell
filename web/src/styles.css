@@ -852,6 +852,35 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   border-radius: 4px;
   animation: settle var(--t-spread) var(--spread);
 }
+
+/* A hand resting on the glass must do nothing at all.
+ *
+ * Palm rejection stops it putting ink down, but rejecting a contact means
+ * ignoring it, and an ignored touch is still a touch as far as the browser is
+ * concerned: dragging one across the page started a native text selection, and
+ * iOS paints that as a solid blue wash over everything it covers. The whole
+ * page appeared highlighted, repeatedly, for doing nothing more than writing
+ * with your hand down.
+ *
+ * The editor surface therefore opts out of selection, the long-press callout
+ * and the tap highlight entirely. Text boxes opt back in below, because
+ * selecting words inside one is the point of them. */
+.canvas-area,
+.scroller,
+.page,
+.page .page-input,
+.page-skeleton,
+.sel-box {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.textbox .content {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
 .page-active { box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; }
 
 /* Paper tooth. This is the one texture in the app and it is on the paper only,
@@ -1745,3 +1774,18 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .sel-se { cursor: nwse-resize; }
 .sel-ne { cursor: nesw-resize; }
 .sel-sw { cursor: nesw-resize; }
+
+/* ------------------------------------------- handwriting assist --- */
+
+.assist { display: flex; gap: 2px; }
+.assist-btn {
+  padding: 5px 9px;
+  border-radius: var(--r-xs);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: -.01em;
+  white-space: nowrap;
+}
+.assist-btn:hover { background: var(--surface-2); color: var(--fg); }
+.assist-btn.on { background: var(--accent-soft); color: var(--accent); }

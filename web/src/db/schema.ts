@@ -1,7 +1,7 @@
 import Dexie, { type Table } from 'dexie'
 import type {
   Flashcard, Folder, Note, Notebook, Page, PageItem, Recording, Stroke, SyncOp,
-  TranscriptSegment,
+  Tombstone, TranscriptSegment,
 } from '../types'
 
 export class InkwellDB extends Dexie {
@@ -16,6 +16,7 @@ export class InkwellDB extends Dexie {
   segments!: Table<TranscriptSegment, string>
   meta!: Table<{ key: string; blob?: Blob; meta?: unknown }, string>
   syncQueue!: Table<SyncOp, number>
+  tombstones!: Table<Tombstone, string>
 
   constructor() {
     // Stays 'inkwell' through the rename to Sedge. This string is the
@@ -41,6 +42,13 @@ export class InkwellDB extends Dexie {
     // device itself even when sync has never run.
     this.version(3).stores({
       meta: 'key',
+    })
+    // What this device has deleted, so a sync pull cannot hand it back.
+    // Pulls restore any remote row missing locally, which is right for a
+    // reinstall and catastrophic for an erase: without a record of the
+    // deletion, every stroke you rubbed out came back on the next launch.
+    this.version(4).stores({
+      tombstones: 'key, table, at',
     })
   }
 }

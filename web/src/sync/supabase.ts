@@ -254,10 +254,16 @@ export function startSync() {
   const id = window.setInterval(() => void drainQueue(), 20_000)
   const onOnline = () => void drainQueue()
   window.addEventListener('online', onOnline)
-  void drainQueue()
-  // Restore anything this device is missing (a reinstall, a cleared browser,
-  // or edits made on another device) without waiting to be asked.
-  void pullAll().catch(err => console.warn('[inkwell] initial pull skipped:', err?.message ?? err))
+  // Deletions go up BEFORE anything comes down. Running these side by side
+  // raced: the pull could reach the server while an erase was still sitting in
+  // the queue, find the stroke still there, and restore what had just been
+  // rubbed out.
+  void (async () => {
+    await drainQueue()
+    // Restore anything this device is missing (a reinstall, a cleared browser,
+    // or edits made on another device) without waiting to be asked.
+    await pullAll()
+  })().catch(err => console.warn('[inkwell] initial sync skipped:', err?.message ?? err))
   return () => {
     window.clearInterval(id)
     window.removeEventListener('online', onOnline)
@@ -273,8 +279,13 @@ export function startSync() {
  * and child rows (pages, strokes, items, recordings) are only ever added, never
  * deleted. A remote row missing locally means "restore it"; a local row missing
  * remotely means "this device has not pushed yet" — treating that as a delete
- * would let one stale device wipe work off another. Deletions therefore do not
- * propagate, which is the safe direction to be wrong in for a notes app.
+ * would let one stale device wipe work off another.
+ *
+ * That rule needs an exception, and not having one was a real bug: a row this
+ * device deliberately deleted is also "missing locally", so every erased
+ * stroke was restored from the server on the next launch. Anything carrying a
+ * tombstone is therefore skipped — deletions are remembered even though they
+ * do not propagate on their own.
  */
 
 async function select<T>(table: string, query = ''): Promise<T[]> {
@@ -309,13 +320,21 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
   const scope = `&owner=eq.${encodeURIComponent(owner)}`
   const report: PullReport = { notebooks: 0, notes: 0, pages: 0, strokes: 0, items: 0, recordings: 0 }
 
+  // One read, then a set lookup per row: a pull walks every stroke in the
+  // vault, and asking the database about each one individually would turn a
+  // sync into a stall.
+  const graves = new Set((await db.tombstones.toArray()).map(t => t.key))
+  const buried = (table: string, id: string) => graves.has(`${table}:${id}`)
+
   onProgress?.('folders and notebooks')
   for (const row of await select<any>('folders', scope)) {
+    if (buried('folders', row.id)) continue
     if (!(await db.folders.get(row.id))) {
       await db.folders.add({ id: row.id, parentId: row.parent_id, name: row.name, createdAt: ms(row.created_at) })
     }
   }
   for (const row of await select<any>('notebooks', scope)) {
+    if (buried('notebooks', row.id)) continue
     if (!(await db.notebooks.get(row.id))) {
       await db.notebooks.add({
         id: row.id, folderId: row.folder_id, name: row.name,
@@ -327,6 +346,7 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
 
   onProgress?.('notes')
   for (const row of await select<any>('notes', scope)) {
+    if (buried('notes', row.id)) continue
     const local = await db.notes.get(row.id)
     const remoteAt = ms(row.updated_at)
     if (local && local.updatedAt >= remoteAt) continue
@@ -343,7 +363,7 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
 
   onProgress?.('pages')
   for (const row of await select<any>('pages', scope)) {
-    if (await db.pages.get(row.id)) continue
+    if (buried('pages', row.id) || (await db.pages.get(row.id))) continue
     await db.pages.add({
       id: row.id, noteId: row.note_id, index: row.index,
       width: row.width, height: row.height, background: row.background,
@@ -356,7 +376,7 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
   const remoteStrokes = await select<any>('strokes', scope)
   const haveStroke = new Set((await db.strokes.toArray()).map(s => s.id))
   const newStrokes = remoteStrokes
-    .filter(r => !haveStroke.has(r.id))
+    .filter(r => !haveStroke.has(r.id) && !buried('strokes', r.id))
     .map(r => ({
       id: r.id, pageId: r.page_id, noteId: r.note_id, tool: r.tool, color: r.color,
       size: r.size, points: r.points, bbox: r.bbox,
@@ -367,7 +387,7 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
 
   onProgress?.('text, shapes and images')
   for (const row of await select<any>('items', scope)) {
-    if (await db.items.get(row.id)) continue
+    if (buried('items', row.id) || (await db.items.get(row.id))) continue
     await db.items.add({
       id: row.id, pageId: row.page_id, noteId: row.note_id, kind: row.kind,
       x: row.x, y: row.y, w: row.w, h: row.h, text: row.text ?? undefined,
@@ -380,7 +400,7 @@ export async function pullAll(onProgress?: (step: string) => void): Promise<Pull
 
   onProgress?.('recordings')
   for (const row of await select<any>('recordings', scope)) {
-    if (await db.recordings.get(row.id)) continue
+    if (buried('recordings', row.id) || (await db.recordings.get(row.id))) continue
     const blob = await getBlob(row.blob_path)
     if (!blob) continue
     await db.recordings.add({

@@ -24,6 +24,42 @@ async function enqueue(table: string, rowId: string, op: 'upsert' | 'delete' = '
   }
 }
 
+/**
+ * Deleting anything goes through here.
+ *
+ * Two things have to happen and both were being skipped for ink. The delete has
+ * to reach the server, and it has to be remembered locally — because the pull
+ * restores any remote row it cannot find on this device. Erased strokes were
+ * never queued for deletion and never recorded, so the server kept them for
+ * ever and handed them straight back on the next launch. Rubbing something out
+ * did not stick.
+ */
+export async function forget(table: string, rowIds: string[]) {
+  if (!rowIds.length) return
+  const at = now()
+  try {
+    await db.tombstones.bulkPut(rowIds.map(rowId => ({ key: `${table}:${rowId}`, table, rowId, at })))
+  } catch {
+    /* a missing tombstone is recoverable; a blocked delete is not */
+  }
+  for (const rowId of rowIds) await enqueue(table, rowId, 'delete')
+}
+
+/** Undo bringing something back has to lift its tombstone, or the next pull
+ *  would see a deleted id and refuse to restore a row that is alive again. */
+export async function remember(table: string, rowIds: string[]) {
+  if (!rowIds.length) return
+  try {
+    await db.tombstones.bulkDelete(rowIds.map(rowId => `${table}:${rowId}`))
+  } catch {
+    /* best effort */
+  }
+}
+
+export async function isForgotten(table: string, rowId: string): Promise<boolean> {
+  return Boolean(await db.tombstones.get(`${table}:${rowId}`))
+}
+
 // ---------------------------------------------------------------- folders
 
 export async function createFolder(name = 'New Folder', parentId: string | null = null): Promise<Folder> {
@@ -44,7 +80,7 @@ export async function deleteFolder(id: string) {
   const kids = await db.folders.where('parentId').equals(id).toArray()
   for (const k of kids) await deleteFolder(k.id)
   await db.folders.delete(id)
-  await enqueue('folders', id, 'delete')
+  await forget('folders', [id])
 }
 
 // -------------------------------------------------------------- notebooks
@@ -87,7 +123,7 @@ export async function deleteClassKeepingNotes(id: string): Promise<number> {
   if (!home) home = await createNotebook('My Notes')
   for (const n of notes) await moveNote(n.id, home.id)
   await db.notebooks.delete(id)
-  await enqueue('notebooks', id, 'delete')
+  await forget('notebooks', [id])
   return notes.length
 }
 
@@ -95,7 +131,7 @@ export async function deleteNotebook(id: string) {
   const notes = await db.notes.where('notebookId').equals(id).toArray()
   for (const n of notes) await deleteNote(n.id)
   await db.notebooks.delete(id)
-  await enqueue('notebooks', id, 'delete')
+  await forget('notebooks', [id])
 }
 
 // ------------------------------------------------------------------ notes
@@ -137,13 +173,23 @@ export async function moveNote(id: string, notebookId: string) {
 
 export async function deleteNote(id: string) {
   const pages = await db.pages.where('noteId').equals(id).toArray()
+  // Every child id is recorded too. Deleting the note alone left its ink on the
+  // server with nothing marking it dead, so a later pull rebuilt the pages
+  // under a note that no longer existed.
+  const strokeIds = (await db.strokes.where('noteId').equals(id).primaryKeys()) as string[]
+  const itemIds = (await db.items.where('noteId').equals(id).primaryKeys()) as string[]
+  const recordingIds = (await db.recordings.where('noteId').equals(id).primaryKeys()) as string[]
   await db.strokes.where('noteId').equals(id).delete()
   await db.items.where('noteId').equals(id).delete()
   await db.recordings.where('noteId').equals(id).delete()
   await db.flashcards.where('noteId').equals(id).delete()
   await db.pages.bulkDelete(pages.map(p => p.id))
   await db.notes.delete(id)
-  await enqueue('notes', id, 'delete')
+  await forget('strokes', strokeIds)
+  await forget('items', itemIds)
+  await forget('recordings', recordingIds)
+  await forget('pages', pages.map(p => p.id))
+  await forget('notes', [id])
 }
 
 export async function duplicateNote(id: string): Promise<Note | null> {
@@ -206,14 +252,18 @@ export async function deletePage(id: string) {
   if (!page) return
   const siblings = await db.pages.where('noteId').equals(page.noteId).sortBy('index')
   if (siblings.length <= 1) return // a note always keeps at least one page
+  const strokeIds = (await db.strokes.where('pageId').equals(id).primaryKeys()) as string[]
+  const itemIds = (await db.items.where('pageId').equals(id).primaryKeys()) as string[]
   await db.strokes.where('pageId').equals(id).delete()
   await db.items.where('pageId').equals(id).delete()
   await db.pages.delete(id)
+  await forget('strokes', strokeIds)
+  await forget('items', itemIds)
   for (const p of siblings.filter(p => p.index > page.index)) {
     await db.pages.update(p.id, { index: p.index - 1 })
   }
   await touchNote(page.noteId)
-  await enqueue('pages', id, 'delete')
+  await forget('pages', [id])
 }
 
 export async function movePage(id: string, delta: number) {
@@ -238,6 +288,13 @@ export async function addStroke(stroke: Stroke) {
 export async function deleteStrokes(ids: string[]) {
   if (!ids.length) return
   await db.strokes.bulkDelete(ids)
+  await forget('strokes', ids)
+}
+
+export async function deleteItems(ids: string[]) {
+  if (!ids.length) return
+  await db.items.bulkDelete(ids)
+  await forget('items', ids)
 }
 
 export async function addItem(item: PageItem) {
@@ -251,6 +308,7 @@ export async function updateItem(id: string, patch: Partial<PageItem>) {
 
 export async function deleteItem(id: string) {
   await db.items.delete(id)
+  await forget('items', [id])
 }
 
 // ----------------------------------------------------------------- search

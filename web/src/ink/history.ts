@@ -1,4 +1,5 @@
 import { db } from '../db/schema'
+import { forget, remember } from '../db/repo'
 import type { PageItem, Stroke } from '../types'
 
 /** Undo entries carry the full before/after rows, so redo is symmetric and we
@@ -57,24 +58,48 @@ class History {
 
   private async apply(entry: Entry, reverse: boolean) {
     switch (entry.kind) {
+      // Undo and redo delete and restore rows just as the tools do, so each
+      // one has to move the tombstone with it. Undoing an erase that leaves the
+      // tombstone behind means the next pull refuses to restore ink that is
+      // alive again on this device.
       case 'strokes.add':
-        if (reverse) await db.strokes.bulkDelete(entry.strokes.map(s => s.id))
-        else await db.strokes.bulkPut(entry.strokes)
+        if (reverse) {
+          await db.strokes.bulkDelete(entry.strokes.map(s => s.id))
+          await forget('strokes', entry.strokes.map(s => s.id))
+        } else {
+          await db.strokes.bulkPut(entry.strokes)
+          await remember('strokes', entry.strokes.map(s => s.id))
+        }
         break
       case 'strokes.remove':
-        if (reverse) await db.strokes.bulkPut(entry.strokes)
-        else await db.strokes.bulkDelete(entry.strokes.map(s => s.id))
+        if (reverse) {
+          await db.strokes.bulkPut(entry.strokes)
+          await remember('strokes', entry.strokes.map(s => s.id))
+        } else {
+          await db.strokes.bulkDelete(entry.strokes.map(s => s.id))
+          await forget('strokes', entry.strokes.map(s => s.id))
+        }
         break
       case 'strokes.update':
         await db.strokes.bulkPut(reverse ? entry.before : entry.after)
         break
       case 'items.add':
-        if (reverse) await db.items.bulkDelete(entry.items.map(i => i.id))
-        else await db.items.bulkPut(entry.items)
+        if (reverse) {
+          await db.items.bulkDelete(entry.items.map(i => i.id))
+          await forget('items', entry.items.map(i => i.id))
+        } else {
+          await db.items.bulkPut(entry.items)
+          await remember('items', entry.items.map(i => i.id))
+        }
         break
       case 'items.remove':
-        if (reverse) await db.items.bulkPut(entry.items)
-        else await db.items.bulkDelete(entry.items.map(i => i.id))
+        if (reverse) {
+          await db.items.bulkPut(entry.items)
+          await remember('items', entry.items.map(i => i.id))
+        } else {
+          await db.items.bulkDelete(entry.items.map(i => i.id))
+          await forget('items', entry.items.map(i => i.id))
+        }
         break
       case 'items.update':
         await db.items.bulkPut(reverse ? entry.before : entry.after)

@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { fingerDraws, loadSettings, saveSettings, type Settings } from './settings'
+import type { AssistLevel } from '../ink/assist'
 import { applyTheme, loadTheme, saveTheme, type ThemeMode } from './theme'
 import type { ToolKind } from '../types'
 
@@ -73,6 +74,7 @@ interface UIState {
   notifyRejected: () => void
   clearRejected: () => void
   setAutoIndex: (v: boolean) => void
+  setAssist: (v: AssistLevel) => void
   setStylusPressure: (v: Settings['stylusPressure']) => void
 
   setTool: (t: ToolKind) => void
@@ -143,6 +145,7 @@ export const useUI = create<UIState>(set => ({
     }),
 
   setAutoIndex: autoIndex => set(() => ({ settings: saveSettings({ autoIndex }) })),
+  setAssist: assist => set(() => ({ settings: saveSettings({ assist }) })),
   setStylusPressure: stylusPressure =>
     set(() => ({ settings: saveSettings({ stylusPressure }) })),
 

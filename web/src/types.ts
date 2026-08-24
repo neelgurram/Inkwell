@@ -149,6 +149,23 @@ export interface Flashcard {
   ease: number
 }
 
+/**
+ * A row this device deleted.
+ *
+ * The sync pull only ever adds: a remote row missing locally means "restore
+ * it", because treating it as a delete would let a stale device wipe work off
+ * a fresh one. That rule needs its opposite written down somewhere, or a
+ * deletion is indistinguishable from a device that has not caught up yet —
+ * and erased ink comes back from the server on the next launch.
+ */
+export interface Tombstone {
+  /** `${table}:${rowId}` — ids are only unique within their own table. */
+  key: string
+  table: string
+  rowId: string
+  at: number
+}
+
 /** Outbound queue for the optional Supabase sync layer. */
 export interface SyncOp {
   id?: number

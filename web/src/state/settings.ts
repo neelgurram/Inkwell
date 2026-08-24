@@ -1,3 +1,5 @@
+import type { AssistLevel } from '../ink/assist'
+
 /** Small persisted-settings helper. These are device preferences, not note
  *  data, so they live in localStorage rather than IndexedDB and never sync. */
 
@@ -17,9 +19,22 @@ export interface Settings {
   /** Whether this device's stylus reports genuine pressure, once measured.
    *  Many cheap styluses report 'pen' with one constant value for ever. */
   stylusPressure: 'unknown' | 'real' | 'flat'
+  /** How hard to steady the pen. See ink/assist.ts for what it actually does. */
+  assist: AssistLevel
 }
 
-const DEFAULTS: Settings = { touchMode: 'auto', penSeen: false, autoIndex: true, stylusPressure: 'unknown' }
+/**
+ * Assist is on by default, lightly.
+ *
+ * The hardware that needs steadying — a capacitive stylus with no digitiser of
+ * its own — is what most people are writing with, and someone whose writing
+ * looks shaky has no reason to guess that a setting exists to fix it. A real
+ * pressure-sensing pen loses very little to the light setting, and anyone who
+ * wants the raw signal can turn it off.
+ */
+const DEFAULTS: Settings = {
+  touchMode: 'auto', penSeen: false, autoIndex: true, stylusPressure: 'unknown', assist: 'light',
+}
 
 export function loadSettings(): Settings {
   try {

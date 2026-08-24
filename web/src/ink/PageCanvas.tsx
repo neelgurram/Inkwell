@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
-import { addItem, addStroke, deleteItem, uid, updateItem } from '../db/repo'
+import { addItem, addStroke, deleteItem, deleteItems, deleteStrokes, uid, updateItem } from '../db/repo'
 import { history } from './history'
 import { bboxOf, itemHit, pointInPolygon, strokeHit, strokeInPolygon, translateStroke } from './geom'
 import { drawStroke, isFlatPressure, livePath, setPressureSupport } from './render'
@@ -9,6 +9,7 @@ import { penActive, useUI } from '../state/store'
 import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
 import { canDraw, touchDraws } from './inputPolicy'
+import { farEnough, penFilter, type PenFilter } from './assist'
 import { setUpdateBlocked } from '../updater'
 import {
   HANDLES, type Bounds, type HandleId,
@@ -112,7 +113,7 @@ interface Props {
 
 type Gesture =
   | { kind: 'none' }
-  | { kind: 'draw'; points: number[]; isPen: boolean; startMs: number | null }
+  | { kind: 'draw'; points: number[]; isPen: boolean; startMs: number | null; filter: PenFilter }
   | { kind: 'erase'; ids: Set<string>; itemIds: Set<string> }
   | { kind: 'shape'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'lasso'; poly: number[] }
@@ -354,6 +355,10 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const inkColor = tool === 'highlighter' ? highlightColor : penColor
   const inkSize = tool === 'highlighter' ? highlightSize : penSize
 
+  // A highlighter is a wide flat band; nobody is reading its edge for tremor,
+  // and the filter would only cost it lag. The assist is for writing.
+  const assistLevel = tool === 'highlighter' ? 'off' : settings.assist
+
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'pen') markPenSeen()
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -376,9 +381,15 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       { mode: settings.touchMode, penActive: penActive() },
     )
     if (!verdict.draw) {
-      // A palm does nothing whatsoever: not ink, and not scrolling either,
-      // which is what made the page creep while a hand rested on it.
-      if (verdict.reason === 'palm') return
+      // A palm does nothing whatsoever: not ink, not scrolling either (which is
+      // what made the page creep while a hand rested on it), and not the
+      // browser's own idea of what a drag means. Without the preventDefault
+      // the contact was merely ignored by us and still handled by iOS, which
+      // ran it as a text selection and washed the page blue.
+      if (verdict.reason === 'palm') {
+        e.preventDefault()
+        return
+      }
       // A finger that is not drawing is how you scroll, now that the browser
       // is no longer allowed to.
       if (e.pointerType === 'touch') {
@@ -426,6 +437,9 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         points: [x, y, isPen ? e.pressure || 0.5 : 0.5, 0],
         isPen,
         startMs: recorder.currentMs(page.noteId),
+        // A fresh filter per stroke. Carrying one across a pen lift would drag
+        // the start of each letter back towards the end of the last.
+        filter: penFilter(assistLevel),
       }
     } else if (tool === 'eraser') {
       gesture.current = { kind: 'erase', ids: new Set(), itemIds: new Set() }
@@ -500,13 +514,19 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       // Every sample the pen actually produced, not just the one the browser
       // chose to surface this frame.
       for (const sample of coalescedSamples(e)) {
-        const p = toPage(sample)
+        const raw = toPage(sample)
+        // Steadied before it is stored, not after, so what appears under the
+        // nib while writing is exactly what gets saved.
+        const p = g.filter.step(raw.x, raw.y, sample.timeStamp || performance.now())
         const n = g.points.length
         const dx = p.x - g.points[n - 4]
         const dy = p.y - g.points[n - 3]
-        // Sub-pixel dedup only. The old 1px gate was throwing away genuine
-        // Pencil detail, which is what made fast curves look faceted.
-        if (dx * dx + dy * dy < 0.02) continue
+        // Sub-pixel dedup only when the assist is off. With it on, a stylus
+        // sitting still still reports, and every one of those samples carries
+        // its own error — keeping them blots the pause and hands the outline
+        // generator a knot of contradictory points to interpolate through.
+        const gate = assistLevel === 'off' ? 0.02 : undefined
+        if (gate !== undefined ? dx * dx + dy * dy < gate : !farEnough(g.points, p.x, p.y)) continue
         g.points.push(p.x, p.y, g.isPen ? sample.pressure || 0.5 : 0.5, t)
       }
 
@@ -514,10 +534,15 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       // the nib, never stored — predictions are guesses and must not end up in
       // the saved stroke.
       predicted.current = []
-      for (const sample of predictedSamples(e)) {
-        const p = toPage(sample)
-        predicted.current.push(p.x, p.y, g.isPen ? sample.pressure || 0.5 : 0.5, t)
+      if (assistLevel === 'off') {
+        for (const sample of predictedSamples(e)) {
+          const p = toPage(sample)
+          predicted.current.push(p.x, p.y, g.isPen ? sample.pressure || 0.5 : 0.5, t)
+        }
       }
+      // With the assist on there is no prediction. A prediction is the raw,
+      // unfiltered pen: drawing it on the end of a steadied stroke puts the
+      // wobble back at the one place the eye is actually looking.
 
       scheduleLivePaint()
     } else if (g.kind === 'pan') {
@@ -639,12 +664,15 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       history.push({ kind: 'strokes.add', strokes: [stroke] })
     } else if (g.kind === 'erase') {
       const removedItems = items.filter(i => g.itemIds.has(i.id))
+      // Through the repo, not straight at the table: erasing has to record the
+      // deletion as well as perform it, or the next sync pull hands the ink
+      // back because it cannot tell a deletion from a device that is behind.
       if (eraseBuffer.current.length) {
-        await db.strokes.bulkDelete([...g.ids])
+        await deleteStrokes([...g.ids])
         history.push({ kind: 'strokes.remove', strokes: eraseBuffer.current })
       }
       if (removedItems.length) {
-        await db.items.bulkDelete(removedItems.map(i => i.id))
+        await deleteItems(removedItems.map(i => i.id))
         history.push({ kind: 'items.remove', items: removedItems })
       }
       eraseBuffer.current = []
