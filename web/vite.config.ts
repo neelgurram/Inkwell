@@ -26,7 +26,15 @@ export default defineConfig({
       },
       workbox: {
         // iOS caps PWA storage near 50 MB; keep only the app shell cached.
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        //
+        // `mjs` is not optional here. Vite emits pdf.js's 1.4 MB worker as
+        // `pdf.worker.min-<hash>.mjs` and leaves a 68-byte `.js` stub holding
+        // its URL. Listing only `js` cached the stub and not the engine, so the
+        // app looked complete and then failed the moment anyone imported a PDF:
+        // offline it could not fetch the worker at all, and online it asked the
+        // previous deploy for a hash that deploy no longer serves. Either way
+        // the import died with "Setting up fake worker failed".
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         maximumFileSizeToCacheInBytes: 6 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],
         // Without these a new deploy sits behind the old service worker until

@@ -18,7 +18,40 @@ function loadPdfJs(): Promise<PdfJs> {
     pdfjs.GlobalWorkerOptions.workerSrc = worker.default
     return pdfjs
   })()
-  return pdfjsPromise
+  // A rejected promise must not be kept. If the engine fails to load once —
+  // the connection dropped, the tab was suspended mid-fetch — caching that
+  // rejection meant every later import replayed the same stale failure without
+  // even retrying, so PDF import stayed broken until the whole app restarted.
+  const pending = pdfjsPromise
+  void pending.catch(() => {
+    if (pdfjsPromise === pending) pdfjsPromise = null
+  })
+  return pending
+}
+
+/**
+ * Turns a pdf.js failure into something a student can act on.
+ *
+ * The raw messages are written for whoever is debugging pdf.js, not for whoever
+ * is trying to get a lecture into their notes: the real one behind a missing
+ * engine is `Setting up fake worker failed: "Failed to fetch dynamically
+ * imported module"`, which names neither the problem nor the fix.
+ */
+export function describeImportFailure(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e)
+  if (/fake worker|dynamically imported module|Loading chunk|importScripts/i.test(msg)) {
+    return 'The PDF engine could not load. It ships inside the app, so this almost always means the app updated while it was offline. Reconnect, close and reopen Sedge, then import again.'
+  }
+  if (/password/i.test(msg)) {
+    return 'That PDF is password-protected. Remove the password and try again.'
+  }
+  if (/InvalidPDF|Invalid PDF|corrupt|structure/i.test(msg)) {
+    return "That file isn't a PDF the app can read — it may be damaged or still downloading."
+  }
+  if (/quota|storage|QuotaExceeded/i.test(msg)) {
+    return 'There is no room left on this device for that PDF. Free up space, or export and delete an old note.'
+  }
+  return msg || 'The PDF could not be imported.'
 }
 
 /** Target width for imported PDF pages; matches the app's A4 page width so ink
@@ -37,6 +70,21 @@ export async function importPdfIntoNote(
   const pdfjs = await loadPdfJs()
   const data = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
   const doc = await pdfjs.getDocument({ data }).promise
+  try {
+    return await renderAllPages(doc, noteId, onProgress)
+  } finally {
+    // Runs on the failure path too. A half-finished import used to leave the
+    // document, its worker and its page buffers alive, which on an iPad is a
+    // meaningful amount of memory to lose for the rest of the session.
+    await doc.destroy().catch(() => {})
+  }
+}
+
+async function renderAllPages(
+  doc: Awaited<ReturnType<PdfJs['getDocument']>['promise']>,
+  noteId: string,
+  onProgress?: (done: number, total: number) => void,
+): Promise<number> {
   const existing = await db.pages.where('noteId').equals(noteId).toArray()
   // A fresh note starts with one empty blank page; replace it rather than
   // leaving a stray sheet in front of the imported document. Hold the deletion
@@ -88,6 +136,10 @@ export async function importPdfIntoNote(
     const page = await addPage(noteId, 'pdf', undefined, blob, { width: canvas.width, height: canvas.height })
     if (text) await db.pages.update(page.id, { text })
     if (placeholder && i === 1) await db.pages.delete(placeholder.id)
+    // Release this page's parsed resources now rather than holding all of them
+    // until the document is destroyed. On a long lecture deck that is the
+    // difference between a steady import and Safari killing the tab.
+    pdfPage.cleanup()
     onProgress?.(i, doc.numPages)
   }
   // Deleting the placeholder leaves a hole at index 0, and the rest of the app
@@ -97,7 +149,6 @@ export async function importPdfIntoNote(
     finalPages.map((p, i) => (p.index === i ? undefined : db.pages.update(p.id, { index: i }))),
   )
 
-  await doc.destroy()
   return doc.numPages
 }
 

@@ -1535,3 +1535,79 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .review-actions .good { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .review-actions .good small { color: inherit; opacity: .72; }
 .review-actions .good:hover { background: var(--accent-hi); }
+
+/* ------------------------------------------------- import feedback --- */
+
+/* A file input that is invisible but still laid out. `hidden` (display:none)
+   is the one shape iOS has refused to open from a scripted click, and when it
+   refuses nothing at all happens — no picker, no error, no way to tell. */
+.offscreen-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* A failed import gets room to explain itself and stays until dismissed. The
+   pill shape is for "Imported 12 pages"; a sentence needs a paragraph. */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100% - 32px));
+}
+.status.is-error {
+  align-items: flex-start;
+  padding: 12px 12px 12px 16px;
+  border-radius: var(--r-md);
+  background: var(--danger);
+  color: #fff;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+.status-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-top: -1px;
+  border-radius: var(--r-xs);
+  color: inherit;
+  opacity: .75;
+}
+.status-close:hover { opacity: 1; background: rgb(255 255 255 / .16); }
+
+/* Dragging a file in from the Files app. On iPad this is often easier than the
+   picker, and it is the only route that works at all if the picker misbehaves. */
+.canvas-area.is-dropping::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-lg);
+  background: var(--accent-soft);
+  pointer-events: none;
+  z-index: var(--z-island);
+}
+.drop-hint {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: calc(var(--z-island) + 1);
+  padding: 12px 20px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 14px;
+  font-weight: 600;
+  pointer-events: none;
+}

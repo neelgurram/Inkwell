@@ -6,7 +6,7 @@ import { history } from '../ink/history'
 import { PageCanvas } from '../ink/PageCanvas'
 import { usePinchZoom } from '../ink/usePinchZoom'
 import { visiblePageIds } from '../ink/virtualize'
-import { exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
+import { describeImportFailure, exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
 import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
 import { AudioBar } from './AudioBar'
@@ -41,7 +41,8 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const pdfInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
-  const [status, setStatus] = useState<string | null>(null)
+  const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
+  const [dropping, setDropping] = useState(false)
   const [visible, setVisible] = useState<Set<string>>(new Set())
   const rec = useRecording(noteId)
   const { audioOpen, setAudioOpen } = useUI()
@@ -106,25 +107,38 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   const targetPage = pages.find(p => p.id === activePageId) ?? pages[0]
 
   const onPickPdf = async (file: File) => {
-    setStatus('Importing PDF…')
+    // iOS hands back a zero-byte File when a document is still downloading from
+    // iCloud. pdf.js would report that as a damaged PDF, which sends the student
+    // looking for a problem with their slides instead of tapping the file once
+    // in Files to pull it down.
+    if (file.size === 0) {
+      setStatus({
+        text: `"${file.name}" is empty. If it lives in iCloud, open it once in Files so it downloads, then import again.`,
+        error: true,
+      })
+      return
+    }
+    setStatus({ text: 'Importing PDF…' })
     try {
-      const count = await importPdfIntoNote(noteId, file, (d, t) => setStatus(`Importing PDF… ${d}/${t}`))
+      const count = await importPdfIntoNote(noteId, file, (d, t) =>
+        setStatus({ text: `Importing PDF… ${d}/${t}` }),
+      )
       if (note?.title.startsWith('Untitled')) {
         await renameNote(noteId, file.name.replace(/\.pdf$/i, ''))
       }
-      setStatus(`Imported ${count} page(s).`)
-    } catch (e) {
-      setStatus(e instanceof Error ? `PDF import failed: ${e.message}` : 'PDF import failed')
-    } finally {
+      setStatus({ text: `Imported ${count} page(s).` })
       setTimeout(() => setStatus(null), 3000)
+    } catch (e) {
+      // Errors stay until dismissed. The old three-second pill meant the one
+      // message explaining why an import failed was gone before it was read.
+      setStatus({ text: describeImportFailure(e), error: true })
     }
   }
 
   const onPickImage = async (file: File) => {
     const page = targetPage
     if (!page) {
-      setStatus('No page to place the image on.')
-      setTimeout(() => setStatus(null), 3000)
+      setStatus({ text: 'No page to place the image on.', error: true })
       return
     }
     const { w, h } = await readImageSize(file)
@@ -241,10 +255,49 @@ export function NoteEditor({ noteId }: { noteId: string }) {
 
       {/* The island and the status pill float over the pages, so they live in
           the same positioned box as the scroller rather than above it. */}
-      <div className="canvas-area">
+      {/* Dropping a file onto the page is a second way in, and on an iPad it is
+          often the easier one: the Files app can be dragged straight onto the
+          note in Split View or Slide Over, with no picker involved at all. */}
+      <div
+        className={`canvas-area ${dropping ? 'is-dropping' : ''}`}
+        onDragOver={e => {
+          if (!e.dataTransfer.types.includes('Files')) return
+          e.preventDefault()
+          e.dataTransfer.dropEffect = 'copy'
+          setDropping(true)
+        }}
+        onDragLeave={e => {
+          if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+          setDropping(false)
+        }}
+        onDrop={e => {
+          if (!e.dataTransfer.files.length) return
+          e.preventDefault()
+          setDropping(false)
+          const file = e.dataTransfer.files[0]
+          if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') void onPickPdf(file)
+          else if (file.type.startsWith('image/')) void onPickImage(file)
+          else
+            setStatus({
+              text: `${file.name} is not a PDF or an image, so there is nothing to put on the page.`,
+              error: true,
+            })
+        }}
+      >
         <Toolbar onInsertImage={() => imgInput.current?.click()} />
 
-        {status && <div className="status" role="status">{status}</div>}
+        {dropping && <div className="drop-hint">Drop a PDF or an image to add it to this note</div>}
+
+        {status && (
+          <div className={`status ${status.error ? 'is-error' : ''}`} role="status">
+            <span>{status.text}</span>
+            {status.error && (
+              <button className="status-close" aria-label="Dismiss" onClick={() => setStatus(null)}>
+                <Icon name="close" size={14} />
+              </button>
+            )}
+          </div>
+        )}
 
         <div className="scroller" ref={setScrollEl}>
           <div className="pages" style={{ width: (pages[0]?.width ?? 1240) * zoom }}>
@@ -278,8 +331,8 @@ export function NoteEditor({ noteId }: { noteId: string }) {
       <input
         ref={pdfInput}
         type="file"
-        accept="application/pdf"
-        hidden
+        accept=".pdf,application/pdf"
+        className="offscreen-input"
         onChange={e => {
           const f = e.target.files?.[0]
           if (f) void onPickPdf(f)
@@ -290,7 +343,7 @@ export function NoteEditor({ noteId }: { noteId: string }) {
         ref={imgInput}
         type="file"
         accept="image/*"
-        hidden
+        className="offscreen-input"
         onChange={e => {
           const f = e.target.files?.[0]
           if (f) void onPickImage(f)
