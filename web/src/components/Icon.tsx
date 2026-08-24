@@ -98,6 +98,12 @@ const paths: Record<string, JSX.Element> = {
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  rotate: (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.4-5.7" />
+      <path d="M20 4v4.5h-4.5" />
+    </>
+  ),
   download: <path d="M12 4v10m0 0l-4-4m4 4l4-4M5 19h14" />,
   upload: <path d="M12 20V10m0 0l-4 4m4-4l4 4M5 5h14" />,
   cloud: <path d="M7 18a3.5 3.5 0 0 1-.4-7A5 5 0 0 1 16.4 9 3.5 3.5 0 0 1 17 18z" />,

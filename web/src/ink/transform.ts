@@ -2,12 +2,12 @@ import type { PageItem, Stroke } from '../types'
 import { itemBBox } from './geom'
 
 /**
- * Resizing a lasso selection.
+ * Reshaping a lasso selection: resizing it, and turning it.
  *
  * All of it is pure arithmetic over the geometry, kept out of the component so
- * the maths can be tested without a canvas: the scale factor a drag implies,
- * the point that stays still while it happens, and how a stroke or an item is
- * rewritten once the factor is known.
+ * the maths can be tested without a canvas — the scale a drag implies, the
+ * point that stays still while it happens, the angle a grip has been swung to,
+ * and how a stroke or an item is rewritten once either is known.
  */
 
 export interface Bounds {
@@ -158,3 +158,90 @@ export function scaleItem(item: PageItem, ax: number, ay: number, k: number): Pa
     ...(item.size === undefined ? {} : { size: item.size * k }),
   }
 }
+
+// ------------------------------------------------------------- rotation
+
+/** Where the rotation grip sits: above the box, clear of the corner handles. */
+export const ROTATE_ARM = 34
+
+export function rotateGripPoint(b: Bounds): { x: number; y: number } {
+  return { x: b.x + b.w / 2, y: b.y - ROTATE_ARM }
+}
+
+/** Angles this close to a multiple of the snap step are pulled onto it. */
+export const SNAP_WITHIN = (4 * Math.PI) / 180
+export const SNAP_STEP = (15 * Math.PI) / 180
+
+/**
+ * Snaps to fifteen degrees when the drag is nearly there.
+ *
+ * Upright, square and forty-five degrees are what people are almost always
+ * reaching for, and hitting them exactly by hand on a tablet is not realistic.
+ * The window is deliberately narrow so a genuinely slanted angle is still
+ * possible — a snap you cannot escape is worse than none.
+ */
+export function snapAngle(angle: number, within = SNAP_WITHIN, step = SNAP_STEP): number {
+  const nearest = Math.round(angle / step) * step
+  return Math.abs(angle - nearest) <= within ? nearest : angle
+}
+
+/**
+ * The rotation implied by dragging the grip to (x, y).
+ *
+ * Measured from where the grip started, not from straight up, so the selection
+ * does not jump a quarter turn the instant the grip is touched.
+ */
+export function angleFor(b: Bounds, x: number, y: number): number {
+  const cx = b.x + b.w / 2
+  const cy = b.y + b.h / 2
+  const from = Math.atan2(rotateGripPoint(b).y - cy, rotateGripPoint(b).x - cx)
+  const to = Math.atan2(y - cy, x - cx)
+  return to - from
+}
+
+export function rotateStroke(stroke: Stroke, cx: number, cy: number, angle: number): Stroke {
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const points = stroke.points.slice()
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (let i = 0; i < points.length; i += 4) {
+    const dx = points[i] - cx
+    const dy = points[i + 1] - cy
+    const x = cx + dx * cos - dy * sin
+    const y = cy + dx * sin + dy * cos
+    points[i] = x
+    points[i + 1] = y
+    minX = Math.min(minX, x); minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y)
+  }
+  // Recomputed from the rotated points rather than rotating the old box: the
+  // box of a rotated shape is not the rotation of its box.
+  const pad = stroke.size / 2
+  return { ...stroke, points, bbox: [minX - pad, minY - pad, maxX + pad, maxY + pad] }
+}
+
+/**
+ * Rotates an item about an outside point.
+ *
+ * Two things move: where the item sits, and which way it faces. Rotating only
+ * the position swings a rectangle around the centre while it stubbornly stays
+ * upright, which is not what anyone means by rotating a selection.
+ */
+export function rotateItem(item: PageItem, cx: number, cy: number, angle: number): PageItem {
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  const ix = item.x + item.w / 2
+  const iy = item.y + item.h / 2
+  const dx = ix - cx
+  const dy = iy - cy
+  const nx = cx + dx * cos - dy * sin
+  const ny = cy + dx * sin + dy * cos
+  return {
+    ...item,
+    x: nx - item.w / 2,
+    y: ny - item.h / 2,
+    rotation: (item.rotation ?? 0) + angle,
+  }
+}
+
+export const boundsCentre = (b: Bounds) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })

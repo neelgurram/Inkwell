@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '../db/schema'
-import { addItem, addStroke, deleteItem, deleteItems, deleteStrokes, uid, updateItem } from '../db/repo'
+import {
+  addItem, addStroke, deleteItem, deleteItems, deleteStrokes, touchNote, uid, updateItem,
+} from '../db/repo'
 import { history } from './history'
 import { bboxOf, itemHit, pointInPolygon, strokeHit, strokeInPolygon, translateStroke } from './geom'
 import { drawStroke, isFlatPressure, livePath, setPressureSupport } from './render'
@@ -11,10 +13,13 @@ import { paintPaper } from '../templates'
 import { canDraw, touchDraws } from './inputPolicy'
 import { farEnough, penFilter, type PenFilter } from './assist'
 import { setUpdateBlocked } from '../updater'
+import { Icon } from '../components/Icon'
 import {
   HANDLES, type Bounds, type HandleId,
-  anchorFor, clampToPage, handlePoint, scaleFor, scaleItem, scaleStroke, selectionBounds,
+  anchorFor, angleFor, boundsCentre, clampToPage, handlePoint, rotateGripPoint, rotateItem,
+  rotateStroke, scaleFor, scaleItem, scaleStroke, selectionBounds, snapAngle, ROTATE_ARM as rotateArm,
 } from './transform'
+import { clipboardCount, copySelection, pasteInto, subscribeClipboard } from './clipboard'
 import type { Page, PageItem, Stroke } from '../types'
 
 const bitmapCache = new Map<string, HTMLImageElement>()
@@ -51,8 +56,21 @@ function paintBackground(ctx: CanvasRenderingContext2D, page: Page, bg: HTMLImag
   paintPaper(ctx, page.background, page.width, page.height)
 }
 
+/** Applies an item's own rotation to the context, about its centre. Every
+ *  painter needs this and they must agree, or a rotated shape moves when the
+ *  note is exported. */
+function applyRotation(ctx: CanvasRenderingContext2D, item: PageItem) {
+  if (!item.rotation) return
+  const cx = item.x + item.w / 2
+  const cy = item.y + item.h / 2
+  ctx.translate(cx, cy)
+  ctx.rotate(item.rotation)
+  ctx.translate(-cx, -cy)
+}
+
 function drawShape(ctx: CanvasRenderingContext2D, item: PageItem, dim = false) {
   ctx.save()
+  applyRotation(ctx, item)
   ctx.globalAlpha = dim ? 0.25 : 1
   ctx.strokeStyle = item.color ?? '#111418'
   ctx.fillStyle = item.color ?? '#111418'
@@ -119,6 +137,7 @@ type Gesture =
   | { kind: 'lasso'; poly: number[] }
   | { kind: 'move'; lastX: number; lastY: number; moved: boolean }
   | { kind: 'scale'; handle: HandleId; bounds: Bounds; k: number }
+  | { kind: 'rotate'; bounds: Bounds; angle: number }
   | { kind: 'pan'; lastX: number; lastY: number; vx: number; vy: number; at: number }
 
 export function PageCanvas({ page, active, onFocus }: Props) {
@@ -246,7 +265,11 @@ export function PageCanvas({ page, active, onFocus }: Props) {
 
     for (const item of imageItems) {
       const img = imageMap[item.id]
-      if (img) ctx.drawImage(img, item.x, item.y, item.w, item.h)
+      if (!img) continue
+      ctx.save()
+      applyRotation(ctx, item)
+      ctx.drawImage(img, item.x, item.y, item.w, item.h)
+      ctx.restore()
     }
 
     // Shapes before ink, matching compose.ts, so handwriting always sits on top
@@ -803,6 +826,109 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     await commitSelectionEdit(origin)
   }
 
+  // Subscribed rather than read once: the clipboard is filled from whichever
+  // page is on screen, and every other page has to notice.
+  const [clipCount, setClipCount] = useState(clipboardCount)
+  useEffect(() => subscribeClipboard(() => setClipCount(clipboardCount())), [])
+
+  // Ctrl/Cmd+C and Ctrl/Cmd+V, for whoever has a keyboard attached. Bound on
+  // the active page only, so two mounted pages cannot both answer one press.
+  useEffect(() => {
+    if (!active) return
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return
+      const target = e.target as HTMLElement | null
+      // Never steal the shortcut from a text box or the search field.
+      if (target?.isContentEditable || target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
+      const key = e.key.toLowerCase()
+      if (key === 'c' && (selection.strokeIds.length || selection.itemIds.length)) {
+        e.preventDefault()
+        onCopy()
+      } else if (key === 'v' && clipboardCount()) {
+        e.preventDefault()
+        void onPaste()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
+  const beginRotate = (e: React.PointerEvent) => {
+    if (!selBounds) return
+    e.stopPropagation()
+    e.preventDefault()
+    try {
+      ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    } catch {
+      /* capture is an optimisation, not a requirement */
+    }
+    setUpdateBlocked(true)
+    moveOrigin.current = {
+      strokes: strokes.filter(v => selection.strokeIds.includes(v.id)),
+      items: items.filter(v => selection.itemIds.includes(v.id)),
+    }
+    gesture.current = { kind: 'rotate', bounds: selBounds, angle: 0 }
+  }
+
+  const dragRotate = (e: React.PointerEvent) => {
+    const g = gesture.current
+    if (g.kind !== 'rotate' || !moveOrigin.current) return
+    e.stopPropagation()
+    const { x, y } = toPage(e)
+    const angle = snapAngle(angleFor(g.bounds, x, y))
+    if (Math.abs(angle - g.angle) < 0.004) return
+    g.angle = angle
+    // Always from the snapshot, never from the already-rotated rows: applying
+    // a delta each frame accumulates, so a slow sweep and a fast one over the
+    // same arc would not end at the same angle.
+    const c = boundsCentre(g.bounds)
+    const origin = moveOrigin.current
+    void (async () => {
+      const turned = origin.strokes.map(v => rotateStroke(v, c.x, c.y, angle))
+      if (turned.length) await db.strokes.bulkPut(turned)
+      for (const it of origin.items) {
+        const next = rotateItem(it, c.x, c.y, angle)
+        await db.items.update(it.id, { x: next.x, y: next.y, rotation: next.rotation })
+      }
+    })()
+  }
+
+  const endRotate = async (e: React.PointerEvent) => {
+    const g = gesture.current
+    if (g.kind !== 'rotate') return
+    e.stopPropagation()
+    gesture.current = { kind: 'none' }
+    setUpdateBlocked(false)
+    const origin = moveOrigin.current
+    moveOrigin.current = null
+    if (!origin || g.angle === 0) return
+    await commitSelectionEdit(origin)
+  }
+
+  const onCopy = () => {
+    copySelection(
+      strokes.filter(v => selection.strokeIds.includes(v.id)),
+      items.filter(v => selection.itemIds.includes(v.id)),
+    )
+  }
+
+  const onPaste = async (at?: { x: number; y: number }) => {
+    const result = await pasteInto(page.id, page.noteId, at)
+    if (!result) return
+    history.push({
+      kind: 'selection.add',
+      strokes: result.strokes.length ? result.strokes : undefined,
+      items: result.items.length ? result.items : undefined,
+    })
+    // Land on the pasted copy, not the original: the next thing anyone does
+    // with a paste is move it somewhere.
+    setSelection({
+      strokeIds: result.strokes.map(v => v.id),
+      itemIds: result.items.map(v => v.id),
+    })
+    await touchNote(page.noteId)
+  }
+
   /** Records a move or resize as ONE undo step, however many things it moved. */
   const commitSelectionEdit = async (origin: { strokes: Stroke[]; items: PageItem[] }) => {
     const strokesAfter = origin.strokes.length
@@ -857,6 +983,16 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+      {/* Paste with nothing selected. Without this the only way back to the
+          clipboard was to lasso something first, which is a strange thing to
+          have to do to paste onto an empty page. */}
+      {tool === 'select' && !selBounds && active && clipCount > 0 && (
+        <div className="sel-actions page-paste" style={{ top: 12 }}>
+          <button onClick={() => void onPaste()} title="Paste onto this page">
+            Paste {clipCount} item{clipCount === 1 ? '' : 's'}
+          </button>
+        </div>
+      )}
       {tool === 'select' && selBounds && (
         <div
           className="sel-box"
@@ -881,6 +1017,39 @@ export function PageCanvas({ page, active, onFocus }: Props) {
               />
             )
           })}
+          {/* On an arm above the box, the way every app that rotates anything
+              does it: far enough from the corners that a fingertip cannot take
+              the wrong one, and clearly not part of the outline. */}
+          <div
+            className="sel-arm"
+            style={{
+              left: (selBounds.w / 2) * zoom,
+              top: -rotateArm * zoom,
+              height: rotateArm * zoom,
+            }}
+          />
+          <div
+            className="sel-handle sel-rotate"
+            style={{
+              left: (rotateGripPoint(selBounds).x - selBounds.x) * zoom,
+              top: (rotateGripPoint(selBounds).y - selBounds.y) * zoom,
+            }}
+            title="Drag to rotate"
+            onPointerDown={beginRotate}
+            onPointerMove={dragRotate}
+            onPointerUp={endRotate}
+            onPointerCancel={endRotate}
+          >
+            <Icon name="rotate" size={13} />
+          </div>
+          <div className="sel-actions" style={{ top: (selBounds.h + 10) * zoom }}>
+            <button onClick={onCopy} title="Copy the selection">Copy</button>
+            {clipCount > 0 && (
+              <button onClick={() => void onPaste()} title="Paste a copy onto this page">
+                Paste
+              </button>
+            )}
+          </div>
         </div>
       )}
       {textItems.map(item => (
@@ -942,6 +1111,11 @@ function TextBoxView({
         fontSize: (item.fontSize ?? 28) * zoom,
         color: item.color ?? '#111418',
         opacity: dim ? 0.25 : 1,
+        // Around the middle of the box, matching how the canvas painters and
+        // the exporter rotate everything else. A different origin here would
+        // put typed text somewhere else in the PDF than it sits on screen.
+        transform: item.rotation ? `rotate(${item.rotation}rad)` : undefined,
+        transformOrigin: `${(item.w / 2) * zoom}px ${(item.h / 2) * zoom}px`,
       }}
       onDoubleClick={onEdit}
     >

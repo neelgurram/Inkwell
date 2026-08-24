@@ -49,7 +49,8 @@ export function strokeHit(stroke: Stroke, x: number, y: number, radius: number):
   return false
 }
 
-export function itemBBox(item: PageItem): BBox {
+/** The item's own box, before any rotation is applied. */
+export function itemRect(item: PageItem): BBox {
   const x1 = Math.min(item.x, item.x + item.w)
   const y1 = Math.min(item.y, item.y + item.h)
   const x2 = Math.max(item.x, item.x + item.w)
@@ -57,12 +58,52 @@ export function itemBBox(item: PageItem): BBox {
   return [x1, y1, x2, y2]
 }
 
-export function itemHit(item: PageItem, x: number, y: number, slack = 6): boolean {
-  const b = itemBBox(item)
-  if (item.kind === 'line' || item.kind === 'arrow') {
-    return distToSegment(x, y, item.x, item.y, item.x + item.w, item.y + item.h) <= slack + (item.size ?? 2)
+export const itemCentre = (item: PageItem) => ({ x: item.x + item.w / 2, y: item.y + item.h / 2 })
+
+/**
+ * The upright box that contains the item, rotation included.
+ *
+ * A rotated rectangle needs a bigger axis-aligned box than its own width and
+ * height, and this is what the selection outline and the lasso are measured
+ * against — so returning the unrotated rect would draw a box that visibly does
+ * not contain what it is around.
+ */
+export function itemBBox(item: PageItem): BBox {
+  const r = itemRect(item)
+  if (!item.rotation) return r
+  const c = itemCentre(item)
+  const cos = Math.cos(item.rotation)
+  const sin = Math.sin(item.rotation)
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+  for (const [px, py] of [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]]) {
+    const dx = px - c.x
+    const dy = py - c.y
+    const x = c.x + dx * cos - dy * sin
+    const y = c.y + dx * sin + dy * cos
+    minX = Math.min(minX, x); minY = Math.min(minY, y)
+    maxX = Math.max(maxX, x); maxY = Math.max(maxY, y)
   }
-  return bboxHit(b, x, y, slack)
+  return [minX, minY, maxX, maxY]
+}
+
+/** Undoes an item's rotation for a point, so hit-testing can work in the
+ *  item's own upright frame instead of solving the rotated shape. */
+function unrotate(item: PageItem, x: number, y: number) {
+  if (!item.rotation) return { x, y }
+  const c = itemCentre(item)
+  const cos = Math.cos(-item.rotation)
+  const sin = Math.sin(-item.rotation)
+  const dx = x - c.x
+  const dy = y - c.y
+  return { x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos }
+}
+
+export function itemHit(item: PageItem, x: number, y: number, slack = 6): boolean {
+  const p = unrotate(item, x, y)
+  if (item.kind === 'line' || item.kind === 'arrow') {
+    return distToSegment(p.x, p.y, item.x, item.y, item.x + item.w, item.y + item.h) <= slack + (item.size ?? 2)
+  }
+  return bboxHit(itemRect(item), p.x, p.y, slack)
 }
 
 /** Point-in-polygon, used by the lasso selection tool. */

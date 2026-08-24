@@ -37,8 +37,21 @@ function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number)
   return lines
 }
 
+/** Applies an item's own rotation to the context, about its centre. Every
+ *  painter needs this and they must agree, or a rotated shape moves when the
+ *  note is exported. */
+function applyRotation(ctx: CanvasRenderingContext2D, item: PageItem) {
+  if (!item.rotation) return
+  const cx = item.x + item.w / 2
+  const cy = item.y + item.h / 2
+  ctx.translate(cx, cy)
+  ctx.rotate(item.rotation)
+  ctx.translate(-cx, -cy)
+}
+
 function paintShape(ctx: CanvasRenderingContext2D, item: PageItem) {
   ctx.save()
+  applyRotation(ctx, item)
   ctx.strokeStyle = item.color ?? '#111418'
   ctx.fillStyle = item.color ?? '#111418'
   ctx.lineWidth = item.size ?? 3
@@ -90,7 +103,10 @@ export async function composePage(page: Page, scale = 1): Promise<HTMLCanvasElem
   for (const item of items.filter(i => i.kind === 'image')) {
     if (!item.blob) continue
     const img = await loadImage(item.blob)
+    ctx.save()
+    applyRotation(ctx, item)
     ctx.drawImage(img, item.x, item.y, item.w, item.h)
+    ctx.restore()
   }
 
   // Shapes first, then ink on top — must match PageCanvas's draw order or the
@@ -104,6 +120,7 @@ export async function composePage(page: Page, scale = 1): Promise<HTMLCanvasElem
     if (!item.text) continue
     const fontSize = item.fontSize ?? 28
     ctx.save()
+    applyRotation(ctx, item)
     ctx.fillStyle = item.color ?? '#111418'
     ctx.font = `${fontSize}px -apple-system, "Segoe UI", system-ui, sans-serif`
     ctx.textBaseline = 'top'

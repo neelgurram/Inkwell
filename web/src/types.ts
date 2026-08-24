@@ -59,6 +59,13 @@ export interface PageItem {
   /** shapes + text */
   color?: string
   size?: number
+  /**
+   * Radians clockwise about the item's own centre, when it has been rotated
+   * with a lasso selection. Absent means upright, which is what every item
+   * written before rotation existed is — so this must stay optional rather
+   * than defaulting to 0 in the row.
+   */
+  rotation?: number
   createdAt: number
   audioStart: number | null
 }

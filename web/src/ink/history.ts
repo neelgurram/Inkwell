@@ -16,6 +16,9 @@ type Entry =
   // instead made it two: the first undo put the shapes back and left the
   // handwriting shrunk, which reads as undo being broken rather than partial.
   | { kind: 'selection.update'; strokes?: { before: Stroke[]; after: Stroke[] }; items?: { before: PageItem[]; after: PageItem[] } }
+  // A paste puts ink and items down together and is one action, so undoing it
+  // has to take all of it away in one step.
+  | { kind: 'selection.add'; strokes?: Stroke[]; items?: PageItem[] }
 
 const MAX = 120
 
@@ -107,6 +110,27 @@ class History {
       case 'selection.update':
         if (entry.strokes) await db.strokes.bulkPut(reverse ? entry.strokes.before : entry.strokes.after)
         if (entry.items) await db.items.bulkPut(reverse ? entry.items.before : entry.items.after)
+        break
+      case 'selection.add':
+        if (reverse) {
+          if (entry.strokes) {
+            await db.strokes.bulkDelete(entry.strokes.map(v => v.id))
+            await forget('strokes', entry.strokes.map(v => v.id))
+          }
+          if (entry.items) {
+            await db.items.bulkDelete(entry.items.map(v => v.id))
+            await forget('items', entry.items.map(v => v.id))
+          }
+        } else {
+          if (entry.strokes) {
+            await db.strokes.bulkPut(entry.strokes)
+            await remember('strokes', entry.strokes.map(v => v.id))
+          }
+          if (entry.items) {
+            await db.items.bulkPut(entry.items)
+            await remember('items', entry.items.map(v => v.id))
+          }
+        }
         break
     }
   }
