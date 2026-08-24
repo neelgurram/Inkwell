@@ -6,7 +6,10 @@ import { history } from '../ink/history'
 import { PageCanvas } from '../ink/PageCanvas'
 import { usePinchZoom } from '../ink/usePinchZoom'
 import { visiblePageIds } from '../ink/virtualize'
-import { describeImportFailure, exportNoteToPdf, importPdfIntoNote } from '../pdf/pdfio'
+import { exportNoteToPdf } from '../pdf/pdfio'
+import {
+  IMPORT_ACCEPT, classifyImport, describeImportFailure, importFileIntoNote, unsupportedReason,
+} from '../import'
 import { useUI } from '../state/store'
 import { Toolbar } from './Toolbar'
 import { AudioBar } from './AudioBar'
@@ -38,7 +41,7 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   } = useUI()
   const note = useLiveQuery(() => db.notes.get(noteId), [noteId])
   const pages = useLiveQuery(() => db.pages.where('noteId').equals(noteId).sortBy('index'), [noteId]) ?? []
-  const pdfInput = useRef<HTMLInputElement>(null)
+  const docInput = useRef<HTMLInputElement>(null)
   const imgInput = useRef<HTMLInputElement>(null)
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const [status, setStatus] = useState<{ text: string; error?: boolean } | null>(null)
@@ -106,11 +109,16 @@ export function NoteEditor({ noteId }: { noteId: string }) {
   /** Always resolved against THIS note's pages, never a bare activePageId. */
   const targetPage = pages.find(p => p.id === activePageId) ?? pages[0]
 
-  const onPickPdf = async (file: File) => {
-    // iOS hands back a zero-byte File when a document is still downloading from
-    // iCloud. pdf.js would report that as a damaged PDF, which sends the student
-    // looking for a problem with their slides instead of tapping the file once
-    // in Files to pull it down.
+  const onPickDocument = async (file: File) => {
+    const kind = classifyImport(file)
+    if (kind === 'image') return onPickImage(file)
+    if (kind === 'unsupported') {
+      setStatus({ text: unsupportedReason(file), error: true })
+      return
+    }
+    // iOS hands back a zero-byte File when a document has not been pulled down
+    // from iCloud yet. Both importers would report that as a damaged file,
+    // which sends you looking for a problem with a document that is fine.
     if (file.size === 0) {
       setStatus({
         text: `"${file.name}" is empty. If it lives in iCloud, open it once in Files so it downloads, then import again.`,
@@ -118,19 +126,35 @@ export function NoteEditor({ noteId }: { noteId: string }) {
       })
       return
     }
-    setStatus({ text: 'Importing PDF…' })
+    const label = kind === 'docx' ? 'Word document' : 'PDF'
+    setStatus({ text: `Importing ${label}…` })
     try {
-      const count = await importPdfIntoNote(noteId, file, (d, t) =>
-        setStatus({ text: `Importing PDF… ${d}/${t}` }),
+      const count = await importFileIntoNote(noteId, file, (d, t) =>
+        setStatus({ text: `Importing ${label}… ${d}/${t}` }),
       )
       if (note?.title.startsWith('Untitled')) {
-        await renameNote(noteId, file.name.replace(/\.pdf$/i, ''))
+        await renameNote(noteId, file.name.replace(/\.(pdf|docx)$/i, ''))
       }
       setStatus({ text: `Imported ${count} page(s).` })
       setTimeout(() => setStatus(null), 3000)
     } catch (e) {
       // Errors stay until dismissed. The old three-second pill meant the one
       // message explaining why an import failed was gone before it was read.
+      setStatus({ text: describeImportFailure(e), error: true })
+    }
+  }
+
+  const onExport = async () => {
+    // Composing every page takes a moment on a long note, and until now the
+    // button gave no sign it had been pressed at all.
+    setStatus({ text: 'Building PDF…' })
+    try {
+      if (!note) return
+      const how = await exportNoteToPdf(note)
+      if (how === 'cancelled') setStatus(null)
+      else setStatus({ text: how === 'shared' ? 'PDF ready to share.' : 'PDF saved to your downloads.' })
+      if (how !== 'cancelled') setTimeout(() => setStatus(null), 3000)
+    } catch (e) {
       setStatus({ text: describeImportFailure(e), error: true })
     }
   }
@@ -207,10 +231,10 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           <button className="ghost-btn" title="Add page" onClick={() => void addPage(noteId, pages.at(-1)?.background ?? 'blank')}>
             <Icon name="plus" size={18} />
           </button>
-          <button className="ghost-btn" title="Import PDF" onClick={() => pdfInput.current?.click()}>
+          <button className="ghost-btn" title="Import a PDF or Word document" onClick={() => docInput.current?.click()}>
             <Icon name="upload" size={18} />
           </button>
-          <button className="ghost-btn" title="Export PDF" onClick={() => void exportNoteToPdf(note)}>
+          <button className="ghost-btn" title="Export PDF" onClick={() => void onExport()}>
             <Icon name="download" size={18} />
           </button>
           <div className="divider" />
@@ -274,19 +298,12 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           if (!e.dataTransfer.files.length) return
           e.preventDefault()
           setDropping(false)
-          const file = e.dataTransfer.files[0]
-          if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') void onPickPdf(file)
-          else if (file.type.startsWith('image/')) void onPickImage(file)
-          else
-            setStatus({
-              text: `${file.name} is not a PDF or an image, so there is nothing to put on the page.`,
-              error: true,
-            })
+          void onPickDocument(e.dataTransfer.files[0])
         }}
       >
         <Toolbar onInsertImage={() => imgInput.current?.click()} />
 
-        {dropping && <div className="drop-hint">Drop a PDF or an image to add it to this note</div>}
+        {dropping && <div className="drop-hint">Drop a PDF, a Word document or an image</div>}
 
         {status && (
           <div className={`status ${status.error ? 'is-error' : ''}`} role="status">
@@ -329,13 +346,13 @@ export function NoteEditor({ noteId }: { noteId: string }) {
       <AudioBar noteId={noteId} />
 
       <input
-        ref={pdfInput}
+        ref={docInput}
         type="file"
-        accept=".pdf,application/pdf"
+        accept={IMPORT_ACCEPT}
         className="offscreen-input"
         onChange={e => {
           const f = e.target.files?.[0]
-          if (f) void onPickPdf(f)
+          if (f) void onPickDocument(f)
           e.target.value = ''
         }}
       />

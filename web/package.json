@@ -8,14 +8,16 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc --noEmit",
-    "test": "node test/virtualize.test.mjs && node test/jspdf-api.test.mjs && node test/input-policy.test.mjs && node test/pressure.test.mjs && node test/scheduler.test.mjs && node test/precache.test.mjs"
+    "test": "node test/virtualize.test.mjs && node test/jspdf-api.test.mjs && node test/input-policy.test.mjs && node test/pressure.test.mjs && node test/scheduler.test.mjs && node test/precache.test.mjs && node test/docx-layout.test.mjs"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "dexie": "^4.0.10",
     "dexie-react-hooks": "^4.4.0",
+    "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
+    "mammoth": "^1.12.1",
     "pdfjs-dist": "^4.8.69",
     "perfect-freehand": "^1.2.2",
     "react": "^18.3.1",

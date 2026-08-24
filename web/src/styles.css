@@ -1611,3 +1611,58 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   font-weight: 600;
   pointer-events: none;
 }
+
+/* ------------------------------------------------- imported Word --- */
+
+/* Typography for a .docx while it is laid out offscreen and rasterised into
+   pages. mammoth deliberately throws Word's styling away and returns semantic
+   HTML, which is the right trade for a note-taking app: what comes back is a
+   document that reads well and matches every other page, rather than a
+   half-faithful imitation of whatever theme the lecturer had switched on.
+
+   These rules only ever apply to that offscreen sheet, so nothing here can
+   affect the app itself. */
+.docx-flow {
+  font-family: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  font-size: 27px;
+  line-height: 1.55;
+  color: #111418;
+  letter-spacing: -.005em;
+}
+.docx-flow > *:first-child { margin-top: 0; }
+.docx-flow p { margin: 0 0 .85em; }
+.docx-flow h1, .docx-flow h2, .docx-flow h3,
+.docx-flow h4, .docx-flow h5, .docx-flow h6 {
+  margin: 1.4em 0 .5em;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+  font-weight: 700;
+}
+.docx-flow h1 { font-size: 1.75em; }
+.docx-flow h2 { font-size: 1.4em; }
+.docx-flow h3 { font-size: 1.18em; }
+.docx-flow h4, .docx-flow h5, .docx-flow h6 { font-size: 1em; }
+.docx-flow ul, .docx-flow ol { margin: 0 0 .85em; padding-left: 1.6em; }
+.docx-flow li { margin: 0 0 .3em; }
+.docx-flow blockquote {
+  margin: 0 0 .85em;
+  padding-left: .9em;
+  border-left: 3px solid #c9ced6;
+  color: #3b444e;
+}
+.docx-flow img { max-width: 100%; height: auto; display: block; margin: .6em 0; }
+.docx-flow table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0 0 1em;
+  font-size: .92em;
+}
+.docx-flow th, .docx-flow td {
+  border: 1px solid #c9ced6;
+  padding: .4em .6em;
+  text-align: left;
+  vertical-align: top;
+}
+.docx-flow th { background: #f1f3f7; font-weight: 600; }
+.docx-flow a { color: #0e7c6b; text-decoration: underline; }
+.docx-flow hr { border: 0; border-top: 1px solid #c9ced6; margin: 1.2em 0; }

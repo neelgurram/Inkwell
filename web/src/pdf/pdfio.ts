@@ -29,31 +29,6 @@ function loadPdfJs(): Promise<PdfJs> {
   return pending
 }
 
-/**
- * Turns a pdf.js failure into something a student can act on.
- *
- * The raw messages are written for whoever is debugging pdf.js, not for whoever
- * is trying to get a lecture into their notes: the real one behind a missing
- * engine is `Setting up fake worker failed: "Failed to fetch dynamically
- * imported module"`, which names neither the problem nor the fix.
- */
-export function describeImportFailure(e: unknown): string {
-  const msg = e instanceof Error ? e.message : String(e)
-  if (/fake worker|dynamically imported module|Loading chunk|importScripts/i.test(msg)) {
-    return 'The PDF engine could not load. It ships inside the app, so this almost always means the app updated while it was offline. Reconnect, close and reopen Sedge, then import again.'
-  }
-  if (/password/i.test(msg)) {
-    return 'That PDF is password-protected. Remove the password and try again.'
-  }
-  if (/InvalidPDF|Invalid PDF|corrupt|structure/i.test(msg)) {
-    return "That file isn't a PDF the app can read — it may be damaged or still downloading."
-  }
-  if (/quota|storage|QuotaExceeded/i.test(msg)) {
-    return 'There is no room left on this device for that PDF. Free up space, or export and delete an old note.'
-  }
-  return msg || 'The PDF could not be imported.'
-}
-
 /** Target width for imported PDF pages; matches the app's A4 page width so ink
  *  coordinates stay consistent across blank and imported pages. */
 const IMPORT_WIDTH = 1240
@@ -152,7 +127,34 @@ async function renderAllPages(
   return doc.numPages
 }
 
-function download(blob: Blob, filename: string) {
+export type DeliverResult = 'shared' | 'downloaded' | 'cancelled'
+
+/**
+ * Hands a finished file to the person who asked for it.
+ *
+ * A download link is not enough on the device this app is mostly used on. Inside
+ * an installed iOS PWA a blob download very often does nothing at all: no file,
+ * no error, no way to tell that anything happened. The share sheet is the route
+ * iOS actually supports, and it is the better one anyway — it can save to
+ * Files, or send the note straight to someone.
+ *
+ * The link stays as the fallback for desktop, where downloading is what people
+ * expect and the share sheet may not exist.
+ */
+export async function deliverFile(blob: Blob, filename: string, type: string): Promise<DeliverResult> {
+  const file = new File([blob], filename, { type })
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], title: filename })
+      return 'shared'
+    } catch (e) {
+      // Dismissing the sheet is a decision, not a failure, and must not then
+      // dump the file into Downloads behind their back.
+      if (e instanceof Error && e.name === 'AbortError') return 'cancelled'
+      // Anything else (no user gesture left, unsupported type) falls through
+      // to the link rather than losing the export.
+    }
+  }
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
@@ -161,11 +163,12 @@ function download(blob: Blob, filename: string) {
   a.click()
   a.remove()
   setTimeout(() => URL.revokeObjectURL(url), 2000)
+  return 'downloaded'
 }
 
 const safeName = (s: string) => s.replace(/[^\w\-. ]+/g, '_').slice(0, 80) || 'note'
 
-export async function exportNoteToPdf(note: Note, scale = 1.5) {
+export async function exportNoteToPdf(note: Note, scale = 1.5): Promise<DeliverResult | undefined> {
   const pages = await db.pages.where('noteId').equals(note.id).sortBy('index')
   if (!pages.length) return
   const { jsPDF } = await import('jspdf')
@@ -178,15 +181,18 @@ export async function exportNoteToPdf(note: Note, scale = 1.5) {
     else doc.addPage(dims, orientation)
     doc.addImage(canvas.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, page.width, page.height)
   }
-  doc!.save(`${safeName(note.title)}.pdf`)
+  // `doc.save()` would do its own download, which is the path that silently
+  // does nothing inside an installed iOS app. Take the bytes and deliver them.
+  const blob = doc!.output('blob') as Blob
+  return deliverFile(blob, `${safeName(note.title)}.pdf`, 'application/pdf')
 }
 
-export async function exportPageToPng(pageId: string, title: string, index: number, scale = 2) {
+export async function exportPageToPng(pageId: string, title: string, index: number, scale = 2): Promise<DeliverResult | undefined> {
   const page = await db.pages.get(pageId)
   if (!page) return
   const canvas = await composePage(page, scale)
   const blob = await canvasToBlob(canvas, 'image/png', 1)
-  download(blob, `${safeName(title)}-p${index + 1}.png`)
+  return deliverFile(blob, `${safeName(title)}-p${index + 1}.png`, 'image/png')
 }
 
 /** JPEG snapshot of a page, used as the vision input for handwriting OCR. */
