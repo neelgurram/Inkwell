@@ -10,6 +10,10 @@ import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
 import { canDraw, touchDraws } from './inputPolicy'
 import { setUpdateBlocked } from '../updater'
+import {
+  HANDLES, type Bounds, type HandleId,
+  anchorFor, clampToPage, handlePoint, scaleFor, scaleItem, scaleStroke, selectionBounds,
+} from './transform'
 import type { Page, PageItem, Stroke } from '../types'
 
 const bitmapCache = new Map<string, HTMLImageElement>()
@@ -113,6 +117,7 @@ type Gesture =
   | { kind: 'shape'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'lasso'; poly: number[] }
   | { kind: 'move'; lastX: number; lastY: number; moved: boolean }
+  | { kind: 'scale'; handle: HandleId; bounds: Bounds; k: number }
   | { kind: 'pan'; lastX: number; lastY: number; vx: number; vy: number; at: number }
 
 export function PageCanvas({ page, active, onFocus }: Props) {
@@ -126,6 +131,10 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const liveRaf = useRef<number | null>(null)
   const inertiaRaf = useRef<number | null>(null)
   const scrollerRef = useRef<HTMLElement | null>(null)
+  // Snapshot of what a move or resize started from. A resize must always be
+  // computed from this rather than from the current geometry: scaling the
+  // already-scaled data on every pointer move compounds, so a slow drag and a
+  // fast one over the same distance would end up different sizes.
   const moveOrigin = useRef<{ strokes: Stroke[]; items: PageItem[] } | null>(null)
 
   const {
@@ -666,13 +675,11 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         setSelection({ strokeIds, itemIds })
       }
     } else if (g.kind === 'move' && g.moved && moveOrigin.current) {
-      const after = await db.strokes.bulkGet(moveOrigin.current.strokes.map(s => s.id))
-      history.push({
-        kind: 'strokes.update',
-        before: moveOrigin.current.strokes,
-        after: after.filter(Boolean) as Stroke[],
-      })
+      // Items go through here too now. Dragging a shape or an image used to
+      // record nothing at all, so undo skipped straight past it.
+      const origin = moveOrigin.current
       moveOrigin.current = null
+      await commitSelectionEdit(origin)
     }
   }
 
@@ -698,6 +705,90 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     history.push({ kind: 'items.add', items: [item] })
     setEditingText(item.id)
     setTool('select')
+  }
+
+  // The box drawn around a selection, and the thing its handles resize. Derived
+  // from live data rather than stored, so it follows the ink when the selection
+  // is dragged and shrinks with it as it is resized.
+  const selBounds = useMemo(
+    () =>
+      selectionBounds(
+        strokes.filter(v => selection.strokeIds.includes(v.id)),
+        items.filter(v => selection.itemIds.includes(v.id)),
+      ),
+    [strokes, items, selection],
+  )
+
+  const beginScale = (handle: HandleId) => (e: React.PointerEvent) => {
+    if (!selBounds) return
+    // The handles sit above the input layer, so this must not also reach the
+    // canvas underneath and start a fresh lasso on top of the selection.
+    e.stopPropagation()
+    e.preventDefault()
+    try {
+      ;(e.target as Element).setPointerCapture?.(e.pointerId)
+    } catch {
+      /* capture is an optimisation, not a requirement */
+    }
+    setUpdateBlocked(true)
+    moveOrigin.current = {
+      strokes: strokes.filter(v => selection.strokeIds.includes(v.id)),
+      items: items.filter(v => selection.itemIds.includes(v.id)),
+    }
+    gesture.current = { kind: 'scale', handle, bounds: selBounds, k: 1 }
+  }
+
+  const dragScale = (e: React.PointerEvent) => {
+    const g = gesture.current
+    if (g.kind !== 'scale' || !moveOrigin.current) return
+    e.stopPropagation()
+    const { x, y } = toPage(e)
+    const k = clampToPage(
+      g.bounds, g.handle, scaleFor(g.bounds, g.handle, x, y), page.width, page.height,
+    )
+    if (Math.abs(k - g.k) < 0.002) return
+    g.k = k
+    const a = anchorFor(g.bounds, g.handle)
+    const origin = moveOrigin.current
+    void (async () => {
+      const scaled = origin.strokes.map(v => scaleStroke(v, a.x, a.y, k))
+      if (scaled.length) await db.strokes.bulkPut(scaled)
+      for (const it of origin.items) {
+        const next = scaleItem(it, a.x, a.y, k)
+        await db.items.update(it.id, {
+          x: next.x, y: next.y, w: next.w, h: next.h,
+          fontSize: next.fontSize, size: next.size,
+        })
+      }
+    })()
+  }
+
+  const endScale = async (e: React.PointerEvent) => {
+    const g = gesture.current
+    if (g.kind !== 'scale') return
+    e.stopPropagation()
+    gesture.current = { kind: 'none' }
+    setUpdateBlocked(false)
+    const origin = moveOrigin.current
+    moveOrigin.current = null
+    if (!origin || g.k === 1) return
+    await commitSelectionEdit(origin)
+  }
+
+  /** Records a move or resize as ONE undo step, however many things it moved. */
+  const commitSelectionEdit = async (origin: { strokes: Stroke[]; items: PageItem[] }) => {
+    const strokesAfter = origin.strokes.length
+      ? ((await db.strokes.bulkGet(origin.strokes.map(v => v.id))).filter(Boolean) as Stroke[])
+      : []
+    const itemsAfter = origin.items.length
+      ? ((await db.items.bulkGet(origin.items.map(v => v.id))).filter(Boolean) as PageItem[])
+      : []
+    if (!strokesAfter.length && !itemsAfter.length) return
+    history.push({
+      kind: 'selection.update',
+      strokes: strokesAfter.length ? { before: origin.strokes, after: strokesAfter } : undefined,
+      items: itemsAfter.length ? { before: origin.items, after: itemsAfter } : undefined,
+    })
   }
 
   const cssWidth = page.width * zoom
@@ -738,6 +829,32 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
       />
+      {tool === 'select' && selBounds && (
+        <div
+          className="sel-box"
+          style={{
+            left: selBounds.x * zoom,
+            top: selBounds.y * zoom,
+            width: selBounds.w * zoom,
+            height: selBounds.h * zoom,
+          }}
+        >
+          {HANDLES.map(h => {
+            const p = handlePoint(selBounds, h)
+            return (
+              <div
+                key={h}
+                className={`sel-handle sel-${h}`}
+                style={{ left: (p.x - selBounds.x) * zoom, top: (p.y - selBounds.y) * zoom }}
+                onPointerDown={beginScale(h)}
+                onPointerMove={dragScale}
+                onPointerUp={endScale}
+                onPointerCancel={endScale}
+              />
+            )
+          })}
+        </div>
+      )}
       {textItems.map(item => (
         <TextBoxView
           key={item.id}

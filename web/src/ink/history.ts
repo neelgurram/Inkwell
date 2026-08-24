@@ -10,6 +10,11 @@ type Entry =
   | { kind: 'items.add'; items: PageItem[] }
   | { kind: 'items.remove'; items: PageItem[] }
   | { kind: 'items.update'; before: PageItem[]; after: PageItem[] }
+  // Moving or resizing a lasso selection touches ink and items at once, and it
+  // is one action to whoever did it. Pushing a stroke entry and an item entry
+  // instead made it two: the first undo put the shapes back and left the
+  // handwriting shrunk, which reads as undo being broken rather than partial.
+  | { kind: 'selection.update'; strokes?: { before: Stroke[]; after: Stroke[] }; items?: { before: PageItem[]; after: PageItem[] } }
 
 const MAX = 120
 
@@ -73,6 +78,10 @@ class History {
         break
       case 'items.update':
         await db.items.bulkPut(reverse ? entry.before : entry.after)
+        break
+      case 'selection.update':
+        if (entry.strokes) await db.strokes.bulkPut(reverse ? entry.strokes.before : entry.strokes.after)
+        if (entry.items) await db.items.bulkPut(reverse ? entry.items.before : entry.items.after)
         break
     }
   }

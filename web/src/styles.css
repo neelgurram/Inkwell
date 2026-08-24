@@ -1711,3 +1711,37 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .docx-flow .docx-center { text-align: center; }
 .docx-flow .docx-right { text-align: right; }
 .docx-flow .docx-justify { text-align: justify; }
+
+/* --------------------------------------------- lasso selection box --- */
+
+/* The box itself never takes a pointer: dragging inside a selection is how you
+   move it, and that gesture belongs to the canvas underneath. Only the four
+   corner handles are interactive. */
+.sel-box {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  border: 1px dashed var(--accent);
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / .55);
+}
+.sel-handle {
+  position: absolute;
+  width: 26px;
+  height: 26px;
+  margin: -13px 0 0 -13px;
+  pointer-events: auto;
+  touch-action: none;
+  /* The visible dot is smaller than the target. A corner handle has to be
+     grabbable with a fingertip on a tablet without covering the writing it is
+     wrapped around, so the hit area is finger-sized and the mark is not. */
+  background:
+    radial-gradient(circle at 50% 50%,
+      var(--accent) 0 5px,
+      #fff 5px 7px,
+      transparent 7px);
+}
+.sel-nw { cursor: nwse-resize; }
+.sel-se { cursor: nwse-resize; }
+.sel-ne { cursor: nesw-resize; }
+.sel-sw { cursor: nesw-resize; }
