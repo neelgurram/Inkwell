@@ -114,6 +114,61 @@ async function waitForImages(root: HTMLElement) {
   )
 }
 
+/**
+ * What Word's named styles should become.
+ *
+ * mammoth maps the built-in heading styles and nothing else, so a document's
+ * Title came through as an ordinary paragraph — the biggest words on the page
+ * arriving the same size as the body text. Its own warnings say so out loud
+ * ("Unrecognised paragraph style: 'Title'"), which is what these rules answer.
+ *
+ * Named styles come first because they beat the alignment rules below: a Title
+ * that happens to be centred should still be a title.
+ */
+const STYLE_MAP = [
+  "p[style-name='Title'] => h1.docx-title:fresh",
+  "p[style-name='Subtitle'] => p.docx-subtitle:fresh",
+  "p[style-name='Quote'] => blockquote:fresh",
+  "p[style-name='Intense Quote'] => blockquote.docx-intense:fresh",
+  "p[style-name='Source Code'] => pre:fresh",
+  "p[style-name='Code'] => pre:fresh",
+  "p[style-name='Caption'] => p.docx-caption:fresh",
+  // A style id is matched with a dot, like a class. Writing these as
+  // `p[style-id='...']` looks reasonable and is silently rejected: mammoth
+  // reports "Did not understand this style mapping, so ignored it" in its
+  // messages and carries on, so the rules simply never fire.
+  'p.alignCenter => p.docx-center',
+  'p.alignRight => p.docx-right',
+  'p.alignBoth => p.docx-justify',
+]
+
+/**
+ * Carries paragraph alignment across, which mammoth otherwise drops entirely.
+ *
+ * It is written onto the style id rather than the style name because the name
+ * is what carries Title, Heading and the rest, and overwriting that would trade
+ * one kind of loss for another. Nothing here matches on style id except the
+ * three rules above, so it is free to use as a channel.
+ */
+interface MammothParagraph {
+  alignment?: string
+  styleId?: string
+}
+/** `transforms` is real at runtime but missing from mammoth's own typings. */
+type MammothTransforms = {
+  paragraph: (fn: (p: MammothParagraph) => MammothParagraph) => (doc: unknown) => unknown
+}
+
+function withAlignment(mammoth: Mammoth) {
+  const transforms = (mammoth as unknown as { transforms: MammothTransforms }).transforms
+  return transforms.paragraph(p => {
+    // Word calls justified text 'both'.
+    if (!p.alignment || p.alignment === 'left') return p
+    const id = { center: 'alignCenter', right: 'alignRight', both: 'alignBoth' }[p.alignment]
+    return id ? { ...p, styleId: id } : p
+  })
+}
+
 const HEADINGS = new Set(['H1', 'H2', 'H3', 'H4', 'H5', 'H6'])
 
 export interface FlowBlock {
@@ -197,7 +252,17 @@ export async function importDocxIntoNote(
 ): Promise<number> {
   const [mammoth, html2canvas] = await Promise.all([loadMammoth(), loadHtml2Canvas()])
   const arrayBuffer = file instanceof ArrayBuffer ? file : await file.arrayBuffer()
-  const { value: html } = await mammoth.convertToHtml({ arrayBuffer })
+  const { value: html } = await mammoth.convertToHtml(
+    { arrayBuffer },
+    {
+      styleMap: STYLE_MAP,
+      transformDocument: withAlignment(mammoth),
+      // mammoth drops empty paragraphs by default. In Word an empty paragraph
+      // is a blank line someone put there on purpose, and dropping them closed
+      // up every deliberate gap in the document.
+      ignoreEmptyParagraphs: false,
+    },
+  )
 
   // ---- lay the document out once, and measure it
   const flow = offscreen(CONTENT_W)
@@ -304,7 +369,6 @@ export async function importDocxIntoNote(
 
         const page = await addPage(noteId, 'pdf', undefined, blob, { width: PAGE_W, height: PAGE_H })
         if (text) await db.pages.update(page.id, { text })
-        if (placeholder && done === 0) await db.pages.delete(placeholder.id)
         done++
         onProgress?.(done, breaks.length)
       }
@@ -313,8 +377,18 @@ export async function importDocxIntoNote(
     }
   }
 
-  // Deleting the placeholder leaves a hole at index 0, and the rest of the app
-  // assumes page indices run contiguously from zero.
+  // The placeholder goes only once the import has actually produced
+  // something, so a failure never strands the note with no pages at all.
+  //
+  // It cannot go earlier. addPage derives each index from how many pages the
+  // note currently has, so deleting the placeholder mid-loop made the second
+  // page claim the index the first one already had. The renormalisation
+  // below then broke that tie on primary key — a random uuid — and the
+  // first two pages of every import came out in whichever order it picked.
+  if (placeholder && done > 0) await db.pages.delete(placeholder.id)
+
+  // That deletion leaves a hole at index 0, and the rest of the app assumes
+  // page indices run contiguously from zero.
   const finalPages = await db.pages.where('noteId').equals(noteId).sortBy('index')
   await Promise.all(
     finalPages.map((p, i) => (p.index === i ? undefined : db.pages.update(p.id, { index: i }))),

@@ -73,6 +73,7 @@ async function renderAllPages(
       ? existing[0]
       : null
 
+  let rendered = 0
   for (let i = 1; i <= doc.numPages; i++) {
     const pdfPage = await doc.getPage(i)
     const base = pdfPage.getViewport({ scale: 1 })
@@ -110,15 +111,25 @@ async function renderAllPages(
 
     const page = await addPage(noteId, 'pdf', undefined, blob, { width: canvas.width, height: canvas.height })
     if (text) await db.pages.update(page.id, { text })
-    if (placeholder && i === 1) await db.pages.delete(placeholder.id)
+    rendered++
     // Release this page's parsed resources now rather than holding all of them
     // until the document is destroyed. On a long lecture deck that is the
     // difference between a steady import and Safari killing the tab.
     pdfPage.cleanup()
     onProgress?.(i, doc.numPages)
   }
-  // Deleting the placeholder leaves a hole at index 0, and the rest of the app
-  // assumes page indices are contiguous from zero.
+  // The placeholder goes only once the import has actually produced
+  // something, so a failure never strands the note with no pages at all.
+  //
+  // It cannot go earlier. addPage derives each index from how many pages the
+  // note currently has, so deleting the placeholder mid-loop made the second
+  // page claim the index the first one already had. The renormalisation
+  // below then broke that tie on primary key — a random uuid — and the
+  // first two pages of every import came out in whichever order it picked.
+  if (placeholder && rendered > 0) await db.pages.delete(placeholder.id)
+
+  // That deletion leaves a hole at index 0, and the rest of the app assumes
+  // page indices are contiguous from zero.
   const finalPages = await db.pages.where('noteId').equals(noteId).sortBy('index')
   await Promise.all(
     finalPages.map((p, i) => (p.index === i ? undefined : db.pages.update(p.id, { index: i }))),
