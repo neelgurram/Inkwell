@@ -61,5 +61,15 @@ export const ask = (question: string, context: { title: string; text: string }[]
 export const explain = (text: string, mode: 'explain' | 'equation' | 'simplify' | 'expand') =>
   post<AIResult>('/ai/explain', { text, mode })
 
+export interface TutorTurn {
+  role: 'student' | 'tutor'
+  text: string
+}
+
+export const tutor = (
+  message: string,
+  ctx: { notes: string; title: string; turns: TutorTurn[] },
+) => post<AIResult>('/ai/tutor', { message, ...ctx })
+
 export const embed = (texts: string[]) =>
   post<{ vectors: number[][]; model: string; provider: string }>('/ai/embed', { texts })

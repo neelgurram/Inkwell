@@ -98,6 +98,13 @@ const paths: Record<string, JSX.Element> = {
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  teach: (
+    <>
+      <path d="M3 8l9-4 9 4-9 4z" />
+      <path d="M7 10.2V15c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5v-4.8" />
+      <path d="M21 8v5.5" />
+    </>
+  ),
   flipH: (
     <>
       <path d="M12 3v18" />

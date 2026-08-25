@@ -14,6 +14,7 @@ import { SearchPanel } from './components/SearchPanel'
 import { AIPanel, FlashcardsPanel } from './components/AIPanel'
 import { PagesPanel } from './components/PagesPanel'
 import { LecturePanel } from './components/LecturePanel'
+import { ExplainerPanel } from './components/ExplainerPanel'
 import { startJarvisBridge } from './jarvis/bridge'
 import { startSync } from './sync/supabase'
 import { startIndexer } from './ai/indexer'
@@ -105,6 +106,7 @@ export default function App() {
           {panel === 'ai' && <AIPanel noteId={activeNoteId} />}
           {panel === 'flashcards' && <FlashcardsPanel noteId={activeNoteId} />}
           {panel === 'lecture' && <LecturePanel noteId={activeNoteId} />}
+          {panel === 'explain' && <ExplainerPanel noteId={activeNoteId} />}
           {panel === 'pages' && <PagesPanel noteId={activeNoteId} title={note.title} />}
         </div>
       )}

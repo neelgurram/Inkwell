@@ -160,3 +160,82 @@ export async function askNotes(question: string, scopeNoteId?: string) {
   }
   return api.ask(question, context)
 }
+
+// ------------------------------------------------------------- explainer
+
+import { plainMaths } from './plainMaths'
+
+export type { TutorTurn } from './client'
+
+export interface NoteReadout {
+  /** Everything the tutor can see, as one block. */
+  text: string
+  title: string
+  /** What it is made of, so the panel can say so rather than leaving the
+   *  student guessing whether their handwriting was read at all. */
+  sources: { handwriting: boolean; slides: number; typed: boolean; lecture: boolean }
+}
+
+/**
+ * Assembles what the tutor is allowed to read, transcribing first if it has to.
+ *
+ * A note is two different kinds of readable at once. An imported PDF carries
+ * its own text layer, which is exact; handwriting has to be read off a picture
+ * of the page by a vision model, which is not, and only happens when something
+ * asks for it. Explainer mode asks for it, because "the AI cannot see my
+ * handwriting until I press a different button first" is not something anyone
+ * should have to know.
+ */
+export async function readNote(
+  noteId: string,
+  onProgress?: (done: number, total: number) => void,
+): Promise<NoteReadout> {
+  const note = await db.notes.get(noteId)
+  if (!note) throw new Error('note not found')
+
+  const strokes = await db.strokes.where('noteId').equals(noteId).count()
+  const staleTranscript = !note.transcript || (note.transcribedAt ?? 0) < (note.updatedAt ?? 0)
+  if (strokes > 0 && staleTranscript) {
+    // A failure here is not fatal: an imported deck is still perfectly
+    // readable without the handwriting, and refusing to start the
+    // conversation over it would be worse than starting with less.
+    try {
+      await transcribeNote(noteId, onProgress)
+    } catch {
+      /* carry on with whatever else the note has */
+    }
+  }
+
+  const fresh = (await db.notes.get(noteId)) ?? note
+  const pages = await db.pages.where('noteId').equals(noteId).sortBy('index')
+  const typed = await db.items.where('noteId').equals(noteId).filter(i => i.kind === 'text').count()
+  const segments = await db.segments.where('noteId').equals(noteId).count()
+
+  return {
+    text: await noteText(noteId),
+    title: fresh.title,
+    sources: {
+      handwriting: Boolean(fresh.transcript?.trim()),
+      slides: pages.filter(p => p.text?.trim()).length,
+      typed: typed > 0,
+      lecture: segments > 0,
+    },
+  }
+}
+
+export async function tutorReply(
+  readout: NoteReadout,
+  message: string,
+  turns: TutorTurnLocal[],
+): Promise<string> {
+  const { text } = await api.tutor(message, {
+    notes: readout.text,
+    title: readout.title,
+    turns,
+  })
+  // The tutor is asked to write maths plainly and mostly does. Mostly is not
+  // good enough for something the student reads on every turn.
+  return plainMaths(text)
+}
+
+type TutorTurnLocal = { role: 'student' | 'tutor'; text: string }

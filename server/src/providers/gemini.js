@@ -20,24 +20,46 @@ function parseDataUrl(dataUrl) {
   return { mimeType: m[1], data: m[2] }
 }
 
-async function generate(parts, { system, json, maxTokens = 2048, temperature = 0.4 } = {}) {
+async function generate(parts, { system, json, maxTokens = 2048, temperature = 0.4, thinking = true } = {}) {
   const body = {
     contents: [{ role: 'user', parts }],
     generationConfig: {
       temperature,
       maxOutputTokens: maxTokens,
+      /**
+       * 2.5 Flash reasons before it writes, and that reasoning is spent out of
+       * maxOutputTokens — so a request can burn the whole budget thinking and
+       * return a reply that stops mid-word. Callers that want a short, direct
+       * answer can turn it off and get the tokens back.
+       */
+      ...(thinking ? {} : { thinkingConfig: { thinkingBudget: 0 } }),
       ...(json ? { responseMimeType: 'application/json' } : {}),
     },
   }
   if (system) body.systemInstruction = { parts: [{ text: system }] }
 
-  const res = await fetch(`${BASE}/models/${textModel()}:generateContent?key=${key()}`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-  })
-  if (!res.ok) throw new Error(`gemini ${res.status}: ${(await res.text()).slice(0, 300)}`)
-  const data = await res.json()
+  const call = async payload => {
+    const r = await fetch(`${BASE}/models/${textModel()}:generateContent?key=${key()}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    return { ok: r.ok, status: r.status, text: r.ok ? null : (await r.text()).slice(0, 300), json: r.ok ? await r.json() : null }
+  }
+
+  let res = await call(body)
+  // `thinkingConfig` only exists on models that can think. Rather than keeping
+  // a list of which those are — a list that goes stale every release — ask, and
+  // drop the field if the model says it does not know it. Retrying here rather
+  // than letting the request fail matters because the router benches a provider
+  // that errors, which would take Gemini out for every other feature too.
+  if (!res.ok && res.status === 400 && /thinking/i.test(res.text ?? '')) {
+    const { thinkingConfig, ...rest } = body.generationConfig
+    void thinkingConfig
+    res = await call({ ...body, generationConfig: rest })
+  }
+  if (!res.ok) throw new Error(`gemini ${res.status}: ${res.text}`)
+  const data = res.json
   const text = (data.candidates?.[0]?.content?.parts ?? []).map(p => p.text ?? '').join('').trim()
   if (!text) throw new Error('gemini returned no text')
   return { text, model: textModel() }
@@ -48,8 +70,8 @@ export const gemini = {
   available: () => Boolean(key()),
   supportsVision: true,
 
-  chat: ({ prompt, system, json, maxTokens, temperature }) =>
-    generate([{ text: prompt }], { system, json, maxTokens, temperature }),
+  chat: ({ prompt, system, json, maxTokens, temperature, thinking }) =>
+    generate([{ text: prompt }], { system, json, maxTokens, temperature, thinking }),
 
   vision: ({ prompt, images, system, json, maxTokens }) => {
     const parts = [{ text: prompt }]

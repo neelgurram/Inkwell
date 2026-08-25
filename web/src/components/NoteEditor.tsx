@@ -271,6 +271,13 @@ export function NoteEditor({ noteId }: { noteId: string }) {
           <button className={`ghost-btn ${panel === 'flashcards' ? 'on' : ''}`} title="Flashcards" onClick={() => setPanel('flashcards')}>
             <Icon name="cards" size={18} />
           </button>
+          <button
+            className={`ghost-btn ${panel === 'explain' ? 'on' : ''}`}
+            title="Explainer: a tutor that reads this note and asks you questions instead of answering"
+            onClick={() => setPanel('explain')}
+          >
+            <Icon name="teach" size={18} />
+          </button>
           <button className={`ghost-btn ${panel === 'ai' ? 'on' : ''}`} title="AI" onClick={() => setPanel('ai')}>
             <Icon name="sparkle" size={18} />
           </button>

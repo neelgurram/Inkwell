@@ -44,7 +44,7 @@ interface UIState {
   activeNoteId: string | null
   activePageId: string | null
   zoom: number
-  panel: 'none' | 'search' | 'ai' | 'flashcards' | 'pages' | 'lecture'
+  panel: 'none' | 'search' | 'ai' | 'flashcards' | 'pages' | 'lecture' | 'explain'
 
   /** Playback head, in ms into the note's recording; null when idle. */
   playheadMs: number | null
