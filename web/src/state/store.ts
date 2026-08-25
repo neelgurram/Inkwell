@@ -75,6 +75,7 @@ interface UIState {
   clearRejected: () => void
   setAutoIndex: (v: boolean) => void
   setAssist: (v: AssistLevel) => void
+  setShapeAssist: (v: boolean) => void
   setStylusPressure: (v: Settings['stylusPressure']) => void
 
   setTool: (t: ToolKind) => void
@@ -146,6 +147,7 @@ export const useUI = create<UIState>(set => ({
 
   setAutoIndex: autoIndex => set(() => ({ settings: saveSettings({ autoIndex }) })),
   setAssist: assist => set(() => ({ settings: saveSettings({ assist }) })),
+  setShapeAssist: shapeAssist => set(() => ({ settings: saveSettings({ shapeAssist }) })),
   setStylusPressure: stylusPressure =>
     set(() => ({ settings: saveSettings({ stylusPressure }) })),
 

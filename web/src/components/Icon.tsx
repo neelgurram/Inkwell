@@ -98,6 +98,20 @@ const paths: Record<string, JSX.Element> = {
   ),
   close: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
+  flipH: (
+    <>
+      <path d="M12 3v18" />
+      <path d="M9 7L4 12l5 5z" />
+      <path d="M15 7l5 5-5 5z" />
+    </>
+  ),
+  flipV: (
+    <>
+      <path d="M3 12h18" />
+      <path d="M7 9l5-5 5 5z" />
+      <path d="M7 15l5 5 5-5z" />
+    </>
+  ),
   rotate: (
     <>
       <path d="M20 12a8 8 0 1 1-2.4-5.7" />

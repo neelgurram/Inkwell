@@ -37,7 +37,7 @@ const ASSIST_LEVELS = [
 
 export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
   const {
-    tool, setTool, penColor, setPenColor, penSize, setPenSize, settings, setAssist,
+    tool, setTool, penColor, setPenColor, penSize, setPenSize, settings, setAssist, setShapeAssist,
     highlightColor, setHighlightColor, eraserSize, setEraserSize,
   } = useUI()
   const [, force] = useState(0)
@@ -198,6 +198,13 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
                       {label}
                     </button>
                   ))}
+                  <button
+                    className={settings.shapeAssist ? 'assist-btn on' : 'assist-btn'}
+                    onClick={() => setShapeAssist(!settings.shapeAssist)}
+                    title="Hold the pen still at the end of a stroke to snap it to a clean shape"
+                  >
+                    Shapes
+                  </button>
                 </div>
               </>
             )}

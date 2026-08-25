@@ -21,6 +21,8 @@ export interface Settings {
   stylusPressure: 'unknown' | 'real' | 'flat'
   /** How hard to steady the pen. See ink/assist.ts for what it actually does. */
   assist: AssistLevel
+  /** Hold the pen still at the end of a stroke to snap it to a clean shape. */
+  shapeAssist: boolean
 }
 
 /**
@@ -34,6 +36,7 @@ export interface Settings {
  */
 const DEFAULTS: Settings = {
   touchMode: 'auto', penSeen: false, autoIndex: true, stylusPressure: 'unknown', assist: 'light',
+  shapeAssist: true,
 }
 
 export function loadSettings(): Settings {

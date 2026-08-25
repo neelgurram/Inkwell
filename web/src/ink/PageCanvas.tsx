@@ -12,12 +12,14 @@ import { recorder, seekBus } from '../audio/recorder'
 import { paintPaper } from '../templates'
 import { canDraw, touchDraws } from './inputPolicy'
 import { farEnough, penFilter, type PenFilter } from './assist'
+import { HOLD_MS, HOLD_SLOP, applyShape, recogniseShape, type Recognised } from './shapes'
 import { setUpdateBlocked } from '../updater'
 import { Icon } from '../components/Icon'
 import {
   HANDLES, type Bounds, type HandleId,
   anchorFor, angleFor, boundsCentre, clampToPage, handlePoint, rotateGripPoint, rotateItem,
   rotateStroke, scaleFor, scaleItem, scaleStroke, selectionBounds, snapAngle, ROTATE_ARM as rotateArm,
+  flipItem, flipStroke, type Axis,
 } from './transform'
 import { clipboardCount, copySelection, pasteInto, subscribeClipboard } from './clipboard'
 import type { Page, PageItem, Stroke } from '../types'
@@ -131,7 +133,7 @@ interface Props {
 
 type Gesture =
   | { kind: 'none' }
-  | { kind: 'draw'; points: number[]; isPen: boolean; startMs: number | null; filter: PenFilter }
+  | { kind: 'draw'; points: number[]; isPen: boolean; startMs: number | null; filter: PenFilter; held: Recognised | null }
   | { kind: 'erase'; ids: Set<string>; itemIds: Set<string> }
   | { kind: 'shape'; x0: number; y0: number; x1: number; y1: number }
   | { kind: 'lasso'; poly: number[] }
@@ -145,6 +147,18 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const liveRef = useRef<HTMLCanvasElement>(null)
   const wrapRef = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture>({ kind: 'none' })
+  /**
+   * Which pointer owns the gesture in progress.
+   *
+   * There is one gesture slot and a hand has several contacts. A palm or a
+   * second finger landing mid-stroke used to overwrite the slot outright, which
+   * orphaned the stroke the pen was in the middle of: the pen kept reporting,
+   * the events went to a gesture that was no longer its own, and writing simply
+   * stopped working until something reset it. That is the "pen stops
+   * registering after a few seconds, tap around and it comes back" bug — it
+   * arrives exactly when a resting hand settles onto the glass.
+   */
+  const owner = useRef<number | null>(null)
   const eraseBuffer = useRef<Stroke[]>([])
   /** Predicted tail for the in-flight stroke: painted, never saved. */
   const predicted = useRef<number[]>([])
@@ -299,6 +313,9 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     redraw()
   }, [redraw])
 
+  // A pending hold must not fire into a page that has been unmounted.
+  useEffect(() => cancelHold, [])
+
   // ---------------------------------------------------------- coordinates
 
   const toPage = useCallback(
@@ -353,11 +370,58 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         ctx.globalAlpha = 0.32
       }
       ctx.fillStyle = inkColor
-      // The predicted tail is appended for drawing only; g.points stays clean.
-      const pts = predicted.current.length ? g.points.concat(predicted.current) : g.points
+      // Once a hold has been recognised the preview switches to the clean
+      // shape, so the change is visible while the pen is still down and can be
+      // rejected by simply moving again.
+      const pts = g.held
+        ? applyShape(g.points, g.held)
+        : predicted.current.length
+          ? g.points.concat(predicted.current)
+          : g.points
       ctx.fill(livePath(pts, tool === 'highlighter' ? 'highlighter' : 'pen', inkSize, g.isPen))
       ctx.restore()
     })
+  }
+
+  /**
+   * Hold-to-shape.
+   *
+   * Keeping the pen still says "I meant a shape"; moving again says "no". The
+   * timer is re-armed on every sample, so it only ever fires after a genuine
+   * pause, and the recognised result is previewed rather than committed —
+   * moving the pen throws it away and the raw ink is what gets saved.
+   */
+  const holdTimer = useRef<number | null>(null)
+  const holdAt = useRef<{ x: number; y: number } | null>(null)
+
+  const cancelHold = () => {
+    if (holdTimer.current !== null) {
+      window.clearTimeout(holdTimer.current)
+      holdTimer.current = null
+    }
+    holdAt.current = null
+  }
+
+  const armHold = (x: number, y: number) => {
+    const from = holdAt.current
+    // Still within the slop of where the timer was armed: let it run rather
+    // than restarting it, or a stylus that trembles could never finish a hold.
+    if (from && Math.hypot(x - from.x, y - from.y) <= HOLD_SLOP && holdTimer.current !== null) return
+    cancelHold()
+    if (!settings.shapeAssist) return
+    holdAt.current = { x, y }
+    holdTimer.current = window.setTimeout(() => {
+      holdTimer.current = null
+      const g = gesture.current
+      if (g.kind !== 'draw' || g.held) return
+      const shape = recogniseShape(g.points)
+      if (!shape) return
+      g.held = shape
+      // Straight to the canvas: the pen has not moved, so nothing else is
+      // going to schedule a repaint.
+      predicted.current = []
+      scheduleLivePaint()
+    }, HOLD_MS)
   }
 
   const clearLive = () => {
@@ -385,6 +449,16 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   const onPointerDown = (e: React.PointerEvent) => {
     if (e.pointerType === 'pen') markPenSeen()
     if (e.pointerType === 'mouse' && e.button !== 0) return
+
+    // A gesture already in progress keeps the page until it finishes. The one
+    // exception is a pen arriving while a finger is panning: the pen is always
+    // what the person means, so it takes over.
+    if (owner.current !== null && owner.current !== e.pointerId) {
+      const stealable = gesture.current.kind === 'pan' && e.pointerType === 'pen'
+      if (!stealable) return
+      gesture.current = { kind: 'none' }
+    }
+
     const { x, y } = toPage(e)
 
     // Replay mode: tapping ink jumps the recording to when it was written.
@@ -423,6 +497,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         } catch {
           /* capture is an optimisation, not a requirement */
         }
+        owner.current = e.pointerId
         gesture.current = { kind: 'pan', lastX: e.clientX, lastY: e.clientY, vx: 0, vy: 0, at: performance.now() }
         return
       }
@@ -434,6 +509,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     // Stylus eraser tip / barrel button: erase without changing tools.
     const eraserTip = e.pointerType === 'pen' && (e.button === 5 || (e.buttons & 32) !== 0)
 
+    owner.current = e.pointerId
     scrollerRef.current ??= wrapRef.current?.closest('.scroller') ?? null
     if (inertiaRaf.current !== null) {
       cancelAnimationFrame(inertiaRaf.current)
@@ -463,7 +539,9 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         // A fresh filter per stroke. Carrying one across a pen lift would drag
         // the start of each letter back towards the end of the last.
         filter: penFilter(assistLevel),
+        held: null,
       }
+      armHold(x, y)
     } else if (tool === 'eraser') {
       gesture.current = { kind: 'erase', ids: new Set(), itemIds: new Set() }
       eraseBuffer.current = []
@@ -527,6 +605,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   }
 
   const onPointerMove = (e: React.PointerEvent) => {
+    // Another contact's movement is not this gesture's movement.
+    if (owner.current !== null && owner.current !== e.pointerId) return
     const g = gesture.current
     if (g.kind === 'none') return
     const { x, y } = toPage(e)
@@ -634,6 +714,10 @@ export function PageCanvas({ page, active, onFocus }: Props) {
   }
 
   const onPointerUp = async (e: React.PointerEvent) => {
+    // A palm lifting must not end the stroke the pen is still drawing.
+    if (owner.current !== null && owner.current !== e.pointerId) return
+    owner.current = null
+    cancelHold()
     const g = gesture.current
     gesture.current = { kind: 'none' }
     clearLive()
@@ -661,6 +745,8 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         // A tap still deserves a dot.
         g.points.push(g.points[0] + 0.6, g.points[1] + 0.6, g.points[2], g.points[3])
       }
+      // A hold that was still standing when the pen lifted is what gets saved.
+      const points = g.held ? applyShape(g.points, g.held) : g.points
       const stroke: Stroke = {
         id: uid(),
         pageId: page.id,
@@ -668,15 +754,17 @@ export function PageCanvas({ page, active, onFocus }: Props) {
         tool: tool === 'highlighter' ? 'highlighter' : 'pen',
         color: inkColor,
         size: inkSize,
-        points: g.points,
-        bbox: bboxOf(g.points, inkSize),
+        points,
+        bbox: bboxOf(points, inkSize),
         createdAt: Date.now(),
         audioStart: g.startMs,
-        audioEnd: g.startMs === null ? null : g.startMs + g.points[g.points.length - 1],
+        audioEnd: g.startMs === null ? null : g.startMs + points[points.length - 1],
       }
       // Decide once whether this stylus really measures pressure. A device that
       // reports the same value for every sample of a whole stroke is faking it,
       // and trusting it produces a uniformly thin, lifeless line.
+      // Deliberately g.points and not the rebuilt shape: applyShape flattens
+      // pressure to one value, which would read as a faking stylus every time.
       if (g.isPen && settings.stylusPressure === 'unknown' && g.points.length >= 8 * 4) {
         const verdict = isFlatPressure(g.points) ? 'flat' : 'real'
         setPressureSupport(verdict)
@@ -786,11 +874,13 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       strokes: strokes.filter(v => selection.strokeIds.includes(v.id)),
       items: items.filter(v => selection.itemIds.includes(v.id)),
     }
+    owner.current = e.pointerId
     gesture.current = { kind: 'scale', handle, bounds: selBounds, k: 1 }
   }
 
   const dragScale = (e: React.PointerEvent) => {
     const g = gesture.current
+    if (owner.current !== null && owner.current !== e.pointerId) return
     if (g.kind !== 'scale' || !moveOrigin.current) return
     e.stopPropagation()
     const { x, y } = toPage(e)
@@ -818,6 +908,7 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     const g = gesture.current
     if (g.kind !== 'scale') return
     e.stopPropagation()
+    owner.current = null
     gesture.current = { kind: 'none' }
     setUpdateBlocked(false)
     const origin = moveOrigin.current
@@ -867,11 +958,13 @@ export function PageCanvas({ page, active, onFocus }: Props) {
       strokes: strokes.filter(v => selection.strokeIds.includes(v.id)),
       items: items.filter(v => selection.itemIds.includes(v.id)),
     }
+    owner.current = e.pointerId
     gesture.current = { kind: 'rotate', bounds: selBounds, angle: 0 }
   }
 
   const dragRotate = (e: React.PointerEvent) => {
     const g = gesture.current
+    if (owner.current !== null && owner.current !== e.pointerId) return
     if (g.kind !== 'rotate' || !moveOrigin.current) return
     e.stopPropagation()
     const { x, y } = toPage(e)
@@ -897,11 +990,28 @@ export function PageCanvas({ page, active, onFocus }: Props) {
     const g = gesture.current
     if (g.kind !== 'rotate') return
     e.stopPropagation()
+    owner.current = null
     gesture.current = { kind: 'none' }
     setUpdateBlocked(false)
     const origin = moveOrigin.current
     moveOrigin.current = null
     if (!origin || g.angle === 0) return
+    await commitSelectionEdit(origin)
+  }
+
+  const onFlip = async (axis: Axis) => {
+    if (!selBounds) return
+    const origin = {
+      strokes: strokes.filter(v => selection.strokeIds.includes(v.id)),
+      items: items.filter(v => selection.itemIds.includes(v.id)),
+    }
+    if (!origin.strokes.length && !origin.items.length) return
+    const flipped = origin.strokes.map(v => flipStroke(v, selBounds, axis))
+    if (flipped.length) await db.strokes.bulkPut(flipped)
+    for (const it of origin.items) {
+      const next = flipItem(it, selBounds, axis)
+      await db.items.update(it.id, { x: next.x, y: next.y, rotation: next.rotation })
+    }
     await commitSelectionEdit(origin)
   }
 
@@ -1043,6 +1153,13 @@ export function PageCanvas({ page, active, onFocus }: Props) {
             <Icon name="rotate" size={13} />
           </div>
           <div className="sel-actions" style={{ top: (selBounds.h + 10) * zoom }}>
+            <button onClick={() => void onFlip('x')} title="Flip left to right" aria-label="Flip horizontally">
+              <Icon name="flipH" size={16} />
+            </button>
+            <button onClick={() => void onFlip('y')} title="Flip top to bottom" aria-label="Flip vertically">
+              <Icon name="flipV" size={16} />
+            </button>
+            <div className="divider" />
             <button onClick={onCopy} title="Copy the selection">Copy</button>
             {clipCount > 0 && (
               <button onClick={() => void onPaste()} title="Paste a copy onto this page">

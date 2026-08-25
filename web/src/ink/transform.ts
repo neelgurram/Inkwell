@@ -245,3 +245,43 @@ export function rotateItem(item: PageItem, cx: number, cy: number, angle: number
 }
 
 export const boundsCentre = (b: Bounds) => ({ x: b.x + b.w / 2, y: b.y + b.h / 2 })
+
+// --------------------------------------------------------------- flipping
+
+export type Axis = 'x' | 'y'
+
+/**
+ * Mirrors a stroke across the middle of the selection.
+ *
+ * Sample order is deliberately left alone. Mirroring changes where the ink is,
+ * not when it was written, so the stroke still replays from the end it was
+ * started at — reversing it would make the playback run backwards.
+ */
+export function flipStroke(stroke: Stroke, b: Bounds, axis: Axis): Stroke {
+  const points = stroke.points.slice()
+  const mid = axis === 'x' ? b.x + b.w / 2 : b.y + b.h / 2
+  const offset = axis === 'x' ? 0 : 1
+  for (let i = 0; i < points.length; i += 4) {
+    points[i + offset] = 2 * mid - points[i + offset]
+  }
+  const bbox: Stroke['bbox'] = axis === 'x'
+    ? [2 * mid - stroke.bbox[2], stroke.bbox[1], 2 * mid - stroke.bbox[0], stroke.bbox[3]]
+    : [stroke.bbox[0], 2 * mid - stroke.bbox[3], stroke.bbox[2], 2 * mid - stroke.bbox[1]]
+  return { ...stroke, points, bbox }
+}
+
+/**
+ * Mirrors an item across the middle of the selection.
+ *
+ * A rotated item has to have its angle mirrored too: reflecting a shape turned
+ * thirty degrees clockwise leaves it turned thirty degrees anticlockwise, and
+ * moving the box without the angle would leave it facing the wrong way.
+ */
+export function flipItem(item: PageItem, b: Bounds, axis: Axis): PageItem {
+  const mid = axis === 'x' ? b.x + b.w / 2 : b.y + b.h / 2
+  const rotation = item.rotation ? -item.rotation : item.rotation
+  if (axis === 'x') {
+    return { ...item, x: 2 * mid - (item.x + item.w), rotation }
+  }
+  return { ...item, y: 2 * mid - (item.y + item.h), rotation }
+}
