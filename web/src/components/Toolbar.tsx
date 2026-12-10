@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { history } from '../ink/history'
 import { HIGHLIGHT_COLORS, INK_COLORS, PEN_SIZES, useUI } from '../state/store'
 import { Icon, type IconName } from './Icon'
+import { MOD, Tip } from './Kbd'
 import type { ToolKind } from '../types'
 
 const TOOLS: { id: ToolKind; icon: IconName; label: string; key: string }[] = [
@@ -103,28 +104,31 @@ export function Toolbar({ onInsertImage }: { onInsertImage: () => void }) {
           {TOOLS.map(t => (
             <button
               key={t.id}
-              className={tool === t.id ? 'tool on' : 'tool'}
-              title={`${t.label}  (${t.key})`}
+              className={tool === t.id ? 'tool has-tip on' : 'tool has-tip'}
               aria-label={t.label}
               aria-pressed={tool === t.id}
               onClick={() => setTool(t.id)}
             >
               <Icon name={t.icon} />
+              <Tip label={t.label} keys={[t.key]} />
             </button>
           ))}
-          <button className="tool" title="Insert image" aria-label="Insert image" onClick={onInsertImage}>
+          <button className="tool has-tip" aria-label="Insert image" onClick={onInsertImage}>
             <Icon name="image" />
+            <Tip label="Insert image" />
           </button>
         </div>
 
         <div className="divider" />
 
         <div className="tools">
-          <button className="tool" onClick={() => void history.undo()} disabled={!history.canUndo} title="Undo  (Ctrl+Z)">
+          <button className="tool has-tip" onClick={() => void history.undo()} disabled={!history.canUndo} aria-label="Undo">
             <Icon name="undo" />
+            <Tip label="Undo" keys={[MOD, 'Z']} />
           </button>
-          <button className="tool" onClick={() => void history.redo()} disabled={!history.canRedo} title="Redo  (Ctrl+Shift+Z)">
+          <button className="tool has-tip" onClick={() => void history.redo()} disabled={!history.canRedo} aria-label="Redo">
             <Icon name="redo" />
+            <Tip label="Redo" keys={[MOD, '⇧', 'Z']} align="end" />
           </button>
         </div>
       </div>

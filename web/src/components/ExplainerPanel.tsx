@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { readNote, tutorReply, type NoteReadout } from '../ai'
 import { useUI } from '../state/store'
 import { Icon } from './Icon'
+import { Kbd } from './Kbd'
 
 interface Turn {
   role: 'student' | 'tutor'
@@ -146,6 +147,9 @@ export function ExplainerPanel({ noteId }: { noteId: string }) {
           Ask
         </button>
       </form>
+      <div className="composer-hint" aria-hidden="true">
+        <Kbd keys={['↵']} /> send <Kbd keys={['⇧', '↵']} /> new line
+      </div>
     </div>
   )
 }

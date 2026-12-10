@@ -65,12 +65,12 @@ export function AudioBar({ noteId }: { noteId: string }) {
   }
 
   return (
-    <div className="audiobar">
+    <div className={`audiobar ${isRecording ? 'is-recording' : ''}`}>
       {isRecording && (
         <>
-          <span className="rec-time">
-            <span className="blink" />
-            {fmt(elapsed)}
+          <span className="chip live rec-chip">
+            <span className="chip-dot" />
+            <span className="rec-time">{fmt(elapsed)}</span>
           </span>
           <span className="hint">Ink written now is timestamped to this recording.</span>
         </>
@@ -107,6 +107,8 @@ export function AudioBar({ noteId }: { noteId: string }) {
             min={0}
             max={active.durationMs}
             value={playheadMs ?? 0}
+            aria-label="Playback position"
+            style={{ '--p': `${active.durationMs ? Math.min(100, ((playheadMs ?? 0) / active.durationMs) * 100) : 0}%` } as React.CSSProperties}
             onChange={e => {
               const ms = Number(e.target.value)
               setPlayhead(ms)

@@ -14,7 +14,7 @@ const fmt = (ms: number) => {
 }
 
 export function LecturePanel({ noteId }: { noteId: string }) {
-  const { setPanel, playheadMs, setPlayhead } = useUI()
+  const { setPanel, playheadMs, setPlayhead, isPlaying } = useUI()
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState('')
@@ -56,6 +56,9 @@ export function LecturePanel({ noteId }: { noteId: string }) {
       null
     )
   }, [segments, playheadMs])
+
+  const inkTotal = useMemo(() => strokes.filter(s => s.audioStart !== null).length, [strokes])
+  const totalMs = recordings.reduce((sum, r) => sum + (r.durationMs || 0), 0)
 
   // Follow along while the recording plays.
   useEffect(() => {
@@ -99,8 +102,33 @@ export function LecturePanel({ noteId }: { noteId: string }) {
         </div>
       )}
 
+      {(recordings.length > 0 || segments.length > 0) && (
+        <div className="chips panel-sub">
+          {recordings.length > 0 && (
+            <span className="chip">
+              <Icon name="mic" size={12} />
+              {recordings.length === 1 ? '1 recording' : `${recordings.length} recordings`}
+              {totalMs > 0 && ` · ${fmt(totalMs)}`}
+            </span>
+          )}
+          {segments.length > 0 && <span className="chip">{segments.length} lines</span>}
+          {inkTotal > 0 && (
+            <span className="chip"><Icon name="pen" size={12} />{inkTotal} strokes synced</span>
+          )}
+          {/* Live state: only while the recording is actually playing. */}
+          {isPlaying && current && (
+            <span className="chip live-follow"><span className="eq" aria-hidden="true"><i /><i /><i /></span>Following</span>
+          )}
+        </div>
+      )}
+
       {recordings.length > 0 && (
-        <button disabled={busy} onClick={run}>
+        <button
+          className={segments.length ? 'lecture-run' : 'lecture-run solid-btn'}
+          disabled={busy}
+          onClick={run}
+        >
+          {busy && <span className="spin" aria-hidden="true" />}
           {busy ? 'Transcribing lecture…' : segments.length ? 'Re-transcribe lecture' : 'Transcribe lecture'}
         </button>
       )}
@@ -109,14 +137,15 @@ export function LecturePanel({ noteId }: { noteId: string }) {
 
       {segments.length > 0 && (
         <>
-          <input
-            value={filter}
-            placeholder="Search what was said…"
-            onChange={e => setFilter(e.target.value)}
-          />
-          <div className="muted">
-            {shown.length} of {segments.length} segments
-            {filter.trim() ? ' matching' : ''}
+          <div className="field">
+            <Icon name="search" size={16} />
+            <input
+              value={filter}
+              placeholder="Search what was said…"
+              aria-label="Search the transcript"
+              onChange={e => setFilter(e.target.value)}
+            />
+            {filter.trim() && <span className="chip">{shown.length} of {segments.length}</span>}
           </div>
 
           <div className="transcript">
@@ -138,7 +167,7 @@ export function LecturePanel({ noteId }: { noteId: string }) {
                   <span className="seg-text">{seg.text}</span>
                   {ink > 0 && (
                     <span className="seg-ink" title={`${ink} stroke(s) written here`}>
-                      <Icon name="pen" size={11} />
+                      <Icon name="pen" size={10} />
                       {ink}
                     </span>
                   )}

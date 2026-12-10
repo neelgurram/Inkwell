@@ -4,6 +4,7 @@ import { reindexAll, semanticSearch } from '../ai'
 import { useUI } from '../state/store'
 import { seekBus } from '../audio/recorder'
 import { Icon } from './Icon'
+import { Kbd } from './Kbd'
 
 const fmtTime = (ms: number) => {
   const total = Math.floor(ms / 1000)
@@ -60,20 +61,25 @@ export function SearchPanel() {
           void run()
         }}
       >
-        <input
-          autoFocus
-          value={query}
-          placeholder={mode === 'semantic' ? 'Describe what you are looking for…' : 'Find text in your notes…'}
-          onChange={e => {
-            setQuery(e.target.value)
-            if (mode === 'keyword') void run(e.target.value, 'keyword')
-          }}
-        />
+        <div className="field field-lg">
+          <Icon name="search" size={17} />
+          <input
+            autoFocus
+            value={query}
+            placeholder={mode === 'semantic' ? 'Describe what you are looking for…' : 'Find text in your notes…'}
+            aria-label="Search your notes"
+            onChange={e => {
+              setQuery(e.target.value)
+              if (mode === 'keyword') void run(e.target.value, 'keyword')
+            }}
+          />
+          {busy ? <span className="spin" aria-hidden="true" /> : <Kbd keys={['↵']} />}
+        </div>
       </form>
 
       {mode === 'semantic' && (
         <button
-          className="ghost"
+          className="ghost lecture-run"
           onClick={async () => {
             setBusy(true)
             try {
@@ -90,8 +96,17 @@ export function SearchPanel() {
         </button>
       )}
 
-      {busy && <div className="muted">Searching…</div>}
-      {note && <div className="muted">{note}</div>}
+      {(note || (query && !busy)) && (
+        <div className="chips panel-sub">
+          {query && !busy && (
+            <span className="chip">
+              {hits.length} {hits.length === 1 ? 'result' : 'results'}
+            </span>
+          )}
+          {query && !busy && <span className="chip">{mode === 'semantic' ? 'By meaning' : 'Exact words'}</span>}
+          {note && <span className="chip">{note}</span>}
+        </div>
+      )}
 
       <div className="hits">
         {hits.map(h => (
@@ -125,16 +140,16 @@ export function SearchPanel() {
             }}
           >
             <div className="hit-title">
-              {h.note.title}
-              {h.kind === 'semantic' && <span className="score">{(h.score * 100).toFixed(0)}%</span>}
-              {h.atMs !== undefined && <span className="score">{fmtTime(h.atMs)}</span>}
-              {h.pageIndex !== undefined && <span className="score">p{h.pageIndex + 1}</span>}
+              <span>{h.note.title}</span>
+              {h.kind === 'semantic' && <span className="chip score">{(h.score * 100).toFixed(0)}% match</span>}
+              {h.atMs !== undefined && <span className="chip score"><Icon name="mic" size={11} />{fmtTime(h.atMs)}</span>}
+              {h.pageIndex !== undefined && <span className="chip score">Page {h.pageIndex + 1}</span>}
             </div>
             <div className="hit-meta">{h.notebook?.name ?? 'Notebook'}</div>
             <div className="hit-snippet">{h.snippet || 'No preview yet'}</div>
           </button>
         ))}
-        {!busy && query && !hits.length && <div className="muted">No matches.</div>}
+        {!busy && query && !hits.length && <div className="muted empty-hits">Nothing matches “{query}”.</div>}
       </div>
 
       {mode === 'semantic' && (
