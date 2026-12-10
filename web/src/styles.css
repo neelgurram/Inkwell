@@ -1,36 +1,37 @@
 /* ============================================================================
-   Inkwell — "Ink & Slate"
+   Sedge — "Paper & Graphite"
+   Full token reference and rationale: web/DESIGN.md.
 
-   A drafting table: a cool graphite desk, one sheet of real white paper as the
-   brightest object on screen, and a single fountain-pen ink colour carrying
-   every piece of state. The chrome's job is to get out of the way of the page.
-
-   Four rules govern everything below.
+   The page and the pen are the product. Everything else is graphite chrome
+   that steps back: quieter tones, fewer borders, floating where it floats.
 
    1. The paper is never themed. Dark mode darkens the desk and the chrome; the
       page stays #ffffff, because ink drawn on a grey sheet exports wrong.
 
-   2. One accent, one grey family, one radius scale.
+   2. Hierarchy through value, not weight. Three text tones (--fg, --fg-2,
+      --fg-3), headings at 560-600 with tight tracking. Nothing shouts.
 
-   3. ONE elevation cue per surface. A sheet of paper casts a shadow and has no
-      border. A panel of chrome has a border and casts no shadow. Something
-      floating above the page gets a shadow and no border. A border under a
-      diffuse shadow is two cues arguing, and it is what makes an interface look
-      like a stack of cards rather than a tool.
+   3. One accent, spent once per screen: the primary action (New note on the
+      library, Record in the editor). Every selected / "on" state elsewhere is
+      neutral graphite (--tint). Red appears only for a live microphone.
 
-   4. Motion has exactly two curves, and they are named after what they mean.
-        --contact / 90ms   ink is instant the moment the nib touches the paper.
-                           Zero ease-in, so a press is legible on frame one.
-                           For anything the user touches.
-        --spread  / 460ms  ink keeps soaking into the fibre long after. A long
-                           decelerating tail, no overshoot, because ink does not
-                           bounce. For anything that arrives.
-      If a new animation fits neither, it is the animation that is wrong.
+   4. ONE elevation cue per surface. Paper casts a shadow, no border. Chrome
+      panels sitting on the desk get a soft float shadow with a hairline ring
+      baked in (--float). Things over content (menus, tooltips, the audio
+      capsule) are glass. A border under a diffuse shadow is two cues arguing.
+
+   5. Motion has two curves, named after what they mean.
+        --contact / 90ms   for anything the user touches.
+        --spread  / 460ms  for anything that arrives.
+      Loops are allowed only for live state: the recording dot, the transcript
+      following along, work in progress. Reduced motion stops them all.
 
    Radius scale (fixed, do not improvise):
-      --r-xs  inner chips, swatches           --r-lg  sheets, floating islands
-      --r-sm  buttons, inputs, rows           --r-pill  search, tags, primary CTA
-      --r-md  menus, panels, inner cores
+      --r-xs 7   chips inside controls, swatches, keycaps
+      --r-sm 10  controls: buttons, inputs, rows
+      --r-md 16  panels, menus, the tool dock, capsules
+      --r-lg 24  cards and tiles
+      --r-pill   search, chips, the primary action
    ========================================================================== */
 
 @import '@fontsource-variable/bricolage-grotesque/wght.css';
@@ -41,27 +42,31 @@
   color-scheme: light;
 
   --paper: #ffffff;
-  --desk: #cdd3db;          /* behind the pages: deep enough that paper reads as paper */
-  --bg: #eaedf1;
+  --desk: #dfe3e8;          /* behind the pages: soft enough to be calm, deep enough that paper reads as paper */
+  --bg: #eef0f3;
   --surface: #ffffff;
-  --surface-2: #f1f3f7;
-  --surface-3: #e4e8ed;
+  --surface-2: #f4f5f7;
+  --surface-3: #e8ebef;
 
-  --line: rgb(16 22 30 / .10);
-  --line-strong: rgb(16 22 30 / .18);
+  --line: rgb(16 22 30 / .08);
+  --line-strong: rgb(16 22 30 / .16);
+  /* The neutral "selected" wash. Used where the old design spent the accent. */
+  --tint: rgb(16 22 30 / .065);
+  --tint-strong: rgb(16 22 30 / .11);
 
-  --fg: #10161c;
-  --fg-2: #414c56;
-  --fg-3: #5d666f;
+  --fg: #11161c;
+  --fg-2: #4b545d;           /* ~62% */
+  --fg-3: #6c747d;           /* ~44%, still 4.6:1 on white */
 
-  --accent: #0e7c6b;
-  --accent-hi: #0a6154;
+  --accent: #0d7a64;
+  --accent-hi: #1fa486;      /* gradient light end */
+  --accent-lo: #0a5d4c;      /* gradient dark end */
   --accent-ink: #ffffff;
-  --accent-soft: rgb(14 124 107 / .11);
-  --accent-ring: rgb(14 124 107 / .26);
+  --accent-soft: rgb(13 122 100 / .10);
+  --accent-ring: rgb(13 122 100 / .26);
 
-  --danger: #bf3a2c;
-  --danger-soft: rgb(191 58 44 / .10);
+  --danger: #c2392b;
+  --danger-soft: rgb(194 57 43 / .10);
   --good: #2f7d4f;
   --warn: #a9640c;
 
@@ -69,61 +74,90 @@
   --mark-b: #0b6455;
 
   /* Shadows carry the neutral's hue. Pure black over a cool grey reads as dirt. */
-  --lift-2: 0 2px 5px rgb(19 28 40 / .07), 0 14px 30px -10px rgb(19 28 40 / .2);
-  --lift-3: 0 4px 10px rgb(19 28 40 / .08), 0 30px 60px -16px rgb(19 28 40 / .28);
-  --lift-paper: 0 1px 1px rgb(19 28 40 / .12), 0 8px 20px -6px rgb(19 28 40 / .22);
-  --glass: rgb(248 250 252 / .78);
+  --lift-2: 0 1px 2px rgb(19 28 40 / .05), 0 12px 28px -12px rgb(19 28 40 / .18);
+  --lift-3: 0 2px 6px rgb(19 28 40 / .06), 0 28px 56px -18px rgb(19 28 40 / .26);
+  --lift-paper: 0 1px 1px rgb(19 28 40 / .08), 0 10px 28px -10px rgb(19 28 40 / .22);
+  --float: 0 0 0 1px rgb(19 28 40 / .06), 0 1px 2px rgb(19 28 40 / .04), 0 18px 40px -16px rgb(19 28 40 / .20);
+  --glass: rgb(250 251 252 / .74);
+  --glass-strong: rgb(252 252 253 / .86);
+  --glass-blur: saturate(1.5) blur(18px);
+  --tip-bg: rgb(17 22 28 / .94);
+  --tip-fg: #f3f5f7;
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
 
   --paper: #ffffff;
-  --desk: #05080b;
-  --bg: #0d1117;
-  --surface: #141a21;
-  --surface-2: #1a222b;
-  --surface-3: #212b35;
+  --desk: #07090c;
+  --bg: #0c0f13;
+  --surface: #13171d;
+  --surface-2: #191e25;
+  --surface-3: #212731;
 
-  --line: rgb(255 255 255 / .09);
-  --line-strong: rgb(255 255 255 / .18);
+  --line: rgb(255 255 255 / .07);
+  --line-strong: rgb(255 255 255 / .15);
+  --tint: rgb(255 255 255 / .07);
+  --tint-strong: rgb(255 255 255 / .12);
 
-  --fg: #e7ebf0;
-  --fg-2: #b3bdc9;
-  --fg-3: #8593a1;
+  --fg: #e8ecf0;
+  --fg-2: #a8b2bd;
+  --fg-3: #7d8894;
 
-  --accent: #35c9ac;
-  --accent-hi: #5fdcc3;
-  --accent-ink: #04231e;
-  --accent-soft: rgb(53 201 172 / .14);
-  --accent-ring: rgb(53 201 172 / .3);
+  --accent: #3cc7a6;
+  --accent-hi: #62d8bb;
+  --accent-lo: #1c9a7f;
+  --accent-ink: #04211b;
+  --accent-soft: rgb(60 199 166 / .13);
+  --accent-ring: rgb(60 199 166 / .3);
 
-  --danger: #ff7f6d;
-  --danger-soft: rgb(255 127 109 / .13);
+  --danger: #ff7a68;
+  --danger-soft: rgb(255 122 104 / .13);
   --good: #6ecb92;
   --warn: #efb257;
 
   --mark-a: #45d9bb;
   --mark-b: #17907a;
 
-  --lift-2: 0 2px 6px rgb(0 0 0 / .45), 0 16px 34px -10px rgb(0 0 0 / .55);
-  --lift-3: 0 6px 14px rgb(0 0 0 / .5), 0 34px 68px -18px rgb(0 0 0 / .7);
+  --lift-2: 0 2px 6px rgb(0 0 0 / .4), 0 16px 34px -12px rgb(0 0 0 / .55);
+  --lift-3: 0 6px 14px rgb(0 0 0 / .45), 0 34px 68px -18px rgb(0 0 0 / .7);
   --lift-paper: 0 1px 3px rgb(0 0 0 / .6), 0 14px 34px -8px rgb(0 0 0 / .7);
-  --glass: rgb(15 20 27 / .78);
+  --float: 0 0 0 1px rgb(255 255 255 / .06), 0 1px 2px rgb(0 0 0 / .4), 0 22px 48px -18px rgb(0 0 0 / .7);
+  --glass: rgb(19 23 29 / .72);
+  --glass-strong: rgb(21 25 31 / .86);
+  --glass-blur: saturate(1.4) blur(18px);
+  --tip-bg: rgb(236 240 244 / .96);
+  --tip-fg: #12161b;
 }
 
 :root {
-  --r-xs: 8px;
+  --r-xs: 7px;
   --r-sm: 10px;
-  --r-md: 14px;
-  --r-lg: 18px;
+  --r-md: 16px;
+  --r-lg: 24px;
   --r-pill: 999px;
 
-  /* The two curves. See rule 4 above. */
+  /* The two curves. See rule 5 above. */
   --contact: cubic-bezier(0, .55, .15, 1);
   --spread: cubic-bezier(.22, 1, .36, 1);
   --t-contact: 90ms;
   --t-spread: 460ms;
+
+  /* Touch target. 40 on a fine pointer, 44 wherever a finger is the pointer. */
+  --hit: 40px;
+
+  /* The one tactile surface per screen: two radial gradients, an inner
+     highlight, a coloured glow underneath. See .primary-btn. */
+  --btn-accent:
+    radial-gradient(100% 120% at 70% 100%, rgb(255 255 255 / .14), transparent 55%),
+    radial-gradient(120% 140% at 12% 0%, var(--accent-hi), var(--accent-lo) 78%);
+  --btn-glow:
+    inset 0 1px 0 rgb(255 255 255 / .32),
+    inset 0 -1px 0 rgb(0 0 0 / .14),
+    0 1px 2px rgb(0 0 0 / .14),
+    0 10px 22px -8px color-mix(in srgb, var(--accent-lo) 70%, transparent);
+
+  --track-tight: -.03em;
 
   /* iOS safe areas as tokens. env() cannot be overridden for testing, so every
      edge reads these instead; setting --sat in devtools simulates a notch. */
@@ -139,6 +173,11 @@
 
   --font: 'Plus Jakarta Sans Variable', ui-sans-serif, -apple-system, 'Segoe UI', system-ui, sans-serif;
   --font-display: 'Bricolage Grotesque Variable', var(--font);
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (pointer: coarse) {
+  :root { --hit: 44px; }
 }
 
 /* ============================================================== base ==== */
@@ -158,7 +197,9 @@ body {
   background: var(--bg);
   color: var(--fg);
   font: 400 15px/1.55 var(--font);
-  letter-spacing: -.006em;
+  letter-spacing: -.004em;
+  /* Plus Jakarta's space is narrow; at UI sizes words visibly run together. */
+  word-spacing: .03em;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
@@ -226,21 +267,158 @@ button:disabled { opacity: .38; cursor: default; }
 button:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent-ring); }
 
 .ghost-btn { color: var(--fg-2); padding: 9px; border-radius: var(--r-sm); }
-.ghost-btn:hover:not(:disabled) { background: var(--surface-2); color: var(--fg); }
-.ghost-btn.tiny { width: 30px; height: 30px; padding: 0; border-radius: var(--r-xs); }
-.ghost-btn.on { background: var(--accent-soft); color: var(--accent); }
+.ghost-btn:hover:not(:disabled) { background: var(--tint); color: var(--fg); }
+.ghost-btn.tiny { width: 32px; height: 32px; padding: 0; border-radius: var(--r-sm); }
+/* "On" is graphite, never the accent: the accent is spent on the primary action. */
+.ghost-btn.on { background: var(--tint-strong); color: var(--fg); }
 
+/* Ink button: the strong secondary. Solid graphite, no gradient, no glow, so
+   it can sit on the same screen as the one tactile primary without competing. */
 .solid-btn {
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fg);
+  color: var(--bg);
   font-weight: 600;
   border-radius: var(--r-pill);
   padding: 10px 18px;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .12);
 }
-.solid-btn:hover:not(:disabled) { background: var(--accent-hi); }
+.solid-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
+
+/* The tactile primary. Exactly one per screen. It sinks 1px when pressed
+   instead of shrinking, which is what a physical key does. */
+.primary-btn {
+  position: relative;
+  color: var(--accent-ink);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--r-pill);
+  padding: 10px 18px;
+  background: var(--btn-accent);
+  box-shadow: var(--btn-glow);
+  text-shadow: 0 1px 0 rgb(0 0 0 / .08);
+}
+.primary-btn:hover:not(:disabled) { filter: brightness(1.05) saturate(1.05); }
+.primary-btn:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / .2),
+    inset 0 2px 6px rgb(0 0 0 / .14),
+    0 4px 10px -6px color-mix(in srgb, var(--accent-lo) 70%, transparent);
+}
 
 .quiet-btn { border-color: var(--line); color: var(--fg-2); background: var(--surface); }
 .quiet-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
+
+/* ------------------------------------------------------------ chips --- */
+
+/* Words become UI: status and entities render as small pills with an icon,
+   inline with the text around them. */
+.chips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--fg-2);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -.005em;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.chip .icon { opacity: .8; }
+.chip-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: .55; flex: none; }
+.chip.good .chip-dot { background: var(--good); opacity: 1; }
+.chip.warn { color: var(--warn); background: color-mix(in srgb, var(--warn) 12%, transparent); }
+.chip.warn .chip-dot { opacity: 1; }
+.chip.live { color: var(--fg); }
+.chip.live .chip-dot { background: var(--danger); opacity: 1; animation: live-dot 1.6s var(--spread) infinite; }
+@keyframes live-dot {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--danger) 45%, transparent); }
+  60% { box-shadow: 0 0 0 5px rgb(0 0 0 / 0); }
+}
+
+/* Three bars that move only while the transcript is following playback. */
+.eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
+.eq i { width: 2px; height: 100%; border-radius: 1px; background: currentColor; transform-origin: bottom; animation: eq 900ms var(--spread) infinite; }
+.eq i:nth-child(2) { animation-delay: -300ms; }
+.eq i:nth-child(3) { animation-delay: -600ms; }
+@keyframes eq { 0%, 100% { transform: scaleY(.35); } 50% { transform: scaleY(1); } }
+
+/* Work in progress: a small arc that turns only while work is happening. */
+.spin {
+  width: 13px; height: 13px; flex: none;
+  border-radius: 50%;
+  border: 1.6px solid currentColor;
+  border-right-color: transparent;
+  opacity: .7;
+  animation: spin 700ms linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---------------------------------------------------------- keycaps --- */
+
+/* Keyboard-first: every shortcut that exists is shown as a keycap next to the
+   action it triggers. Never a shortcut that does not exist. */
+.kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font: 600 10.5px/1 var(--font-mono);
+  letter-spacing: 0;
+  color: var(--fg-2);
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  box-shadow: 0 1px 0 var(--line-strong);
+}
+.kbds { display: inline-flex; gap: 3px; align-items: center; }
+
+/* A tooltip with real content (label + keycaps). Hover-capable pointers only,
+   so a finger on an iPad never leaves one stuck on screen. */
+.has-tip { position: relative; }
+.tip {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: var(--z-menu);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 7px 6px 10px;
+  border-radius: var(--r-sm);
+  background: var(--tip-bg);
+  color: var(--tip-fg);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate3d(-50%, -3px, 0);
+  transition: opacity var(--t-contact) var(--contact), transform var(--t-contact) var(--contact);
+  box-shadow: 0 8px 24px -8px rgb(0 0 0 / .35);
+}
+.tip:not(:has(.kbd)) { padding-right: 10px; }
+.tip .kbd {
+  color: var(--tip-fg);
+  background: color-mix(in srgb, var(--tip-fg) 12%, transparent);
+  border-color: color-mix(in srgb, var(--tip-fg) 22%, transparent);
+  box-shadow: none;
+}
+.tip.at-start { left: 0; transform: translate3d(0, -3px, 0); }
+.tip.at-end { left: auto; right: 0; transform: translate3d(0, -3px, 0); }
+@media (hover: hover) {
+  .has-tip:hover .tip,
+  .has-tip:focus-visible .tip { opacity: 1; transform: translate3d(-50%, 0, 0); transition-delay: 280ms; }
+  .has-tip:hover .tip.at-start, .has-tip:focus-visible .tip.at-start,
+  .has-tip:hover .tip.at-end, .has-tip:focus-visible .tip.at-end { transform: none; }
+}
 
 input, select, textarea {
   font: inherit;
@@ -361,7 +539,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   display: flex;
   gap: 2px;
   padding: 3px;
-  background: var(--surface-3);
+  background: var(--tint);
   border-radius: var(--r-pill);
   flex: none;
 }
@@ -369,7 +547,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
    the whole bar to 64px+. Comfortably past the WCAG 2.2 AA floor of 24. */
 .theme-seg button { width: 36px; height: 36px; padding: 0; border-radius: var(--r-pill); color: var(--fg-3); }
 .theme-seg button:hover { color: var(--fg-2); }
-.theme-seg button.on { background: var(--surface); color: var(--accent); }
+.theme-seg button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(19 28 40 / .1), 0 0 0 1px var(--line); }
 
 .home-body {
   max-width: 1240px;
@@ -377,7 +555,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   padding: 0 max(32px, var(--sar)) 80px max(32px, var(--sal));
 }
 
-.home-section { padding-top: 46px; }
+.home-section { padding-top: 48px; }
 .section-head {
   display: flex;
   align-items: baseline;
@@ -388,9 +566,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .home-section h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -.028em;
+  font-size: 20px;
+  font-weight: 580;
+  letter-spacing: var(--track-tight);
+  color: var(--fg);
 }
 .section-note { color: var(--fg-3); font-size: 13px; font-variant-numeric: tabular-nums; }
 
@@ -407,30 +586,35 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   flex-direction: column;
   align-items: flex-start;
   justify-content: flex-end;
-  gap: 7px;
+  gap: 6px;
   min-height: 214px;
   padding: 24px;
   text-align: left;
   border: none;
   border-radius: var(--r-lg);
   color: var(--accent-ink);
-  /* Starts at --accent, not the lighter --mark-a: white on #14947f is only
-     3.77:1, which fails AA for the sub-line. This end is 5.10:1. */
-  background: linear-gradient(158deg, var(--accent), var(--accent-hi));
-  box-shadow: var(--lift-2);
+  /* The library's one tactile surface: the accent, spent once. White on the
+     dark end of the gradient is 5.6:1; the sub-line sits there. */
+  background: var(--btn-accent);
+  box-shadow: var(--btn-glow), 0 24px 48px -24px color-mix(in srgb, var(--accent-lo) 60%, transparent);
 }
-.start-primary:hover { box-shadow: var(--lift-3); }
-.start-primary:active:not(:disabled) { transform: scale(.99); }
+.start-primary:hover { filter: brightness(1.04) saturate(1.04); }
+.start-primary:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .2), inset 0 3px 10px rgb(0 0 0 / .14);
+}
 .start-primary .mark { position: absolute; top: 22px; left: 24px; transition: transform var(--t-spread) var(--spread); }
+/* The nib on the tile is drawn in the tile's ink, not in a second green. */
+.start-primary { --mark-a: var(--accent-ink); --mark-b: color-mix(in srgb, var(--accent-ink) 55%, transparent); }
 .start-primary:hover .mark { transform: translate3d(0, -3px, 0) rotate(-8deg); }
 .start-title {
   font-family: var(--font-display);
-  font-size: 25px;
-  font-weight: 600;
-  letter-spacing: -.032em;
+  font-size: 26px;
+  font-weight: 580;
+  letter-spacing: -.035em;
   line-height: 1.1;
 }
-.start-sub { font-size: 13.5px; font-weight: 400; max-width: 28ch; }
+.start-sub { font-size: 13.5px; font-weight: 400; max-width: 30ch; opacity: .86; }
 
 .papers { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 16px 14px; }
 .paper { padding: 0; flex-direction: column; gap: 9px; align-items: stretch; border-radius: var(--r-md); }
@@ -498,24 +682,27 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 .resume {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr) auto;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
   align-items: center;
-  gap: 22px;
+  gap: 20px;
   width: 100%;
-  padding: 16px;
+  padding: 14px 16px 14px 14px;
   text-align: left;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: none;
   border-radius: var(--r-lg);
+  box-shadow: var(--float);
+  transition: box-shadow var(--t-spread) var(--spread), transform var(--t-spread) var(--spread);
 }
-.resume:hover { border-color: var(--line-strong); background: var(--surface-2); }
+.resume:hover { box-shadow: var(--float), var(--lift-2); }
+.resume:active:not(:disabled) { transform: translate3d(0, 1px, 0); }
 .resume-info { display: block; min-width: 0; }
 .resume-title {
   display: block;
   font-family: var(--font-display);
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -.03em;
+  font-size: 19px;
+  font-weight: 580;
+  letter-spacing: var(--track-tight);
   line-height: 1.15;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -528,9 +715,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 7px 7px 7px 18px;
+  padding: 6px 6px 6px 16px;
   border-radius: var(--r-pill);
-  background: var(--surface-3);
+  background: var(--tint);
   color: var(--fg);
   font-weight: 600;
   font-size: 13.5px;
@@ -541,8 +728,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   place-items: center;
   width: 30px; height: 30px;
   border-radius: var(--r-pill);
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fg);
+  color: var(--bg);
   transition: transform var(--t-spread) var(--spread);
 }
 .resume:hover .resume-go i { transform: translate3d(3px, 0, 0); }
@@ -560,7 +747,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .note-info { flex: 1; min-width: 0; }
 .note-name {
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -.012em;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -577,18 +764,20 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   right: 0;
   top: calc(100% - 4px);
   z-index: var(--z-menu);
-  min-width: 156px;
+  min-width: 168px;
   padding: 5px;
-  background: var(--surface);
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
   border-radius: var(--r-md);
-  box-shadow: var(--lift-3);
+  box-shadow: var(--float), var(--lift-3);
   display: flex;
   flex-direction: column;
   transform-origin: top right;
   animation: pop var(--t-contact) var(--contact);
 }
 .menu button { justify-content: flex-start; padding: 9px 11px; font-size: 13.5px; border-radius: var(--r-xs); }
-.menu button:hover { background: var(--surface-2); }
+.menu button:hover { background: var(--tint); }
 .menu .danger { color: var(--danger); }
 .menu .danger:hover { background: var(--danger-soft); }
 
@@ -600,16 +789,16 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   gap: 6px;
   text-align: center;
   padding: 60px 24px 66px;
-  border: 1px solid var(--line);
+  border: 1px dashed var(--line-strong);
   border-radius: var(--r-lg);
-  background: var(--surface-2);
+  background: transparent;
 }
 .blank-slate .mark { opacity: .5; margin-bottom: 8px; }
 
 /* A pen flourish that signs itself once the empty state appears. It is the only
    purely decorative mark in the app, and it earns the spot because an empty
    library is the one screen with nothing else to look at. */
-.flourish { display: block; margin: 2px auto 0; color: var(--accent); opacity: .65; }
+.flourish { display: block; margin: 2px auto 0; color: var(--fg-3); opacity: .65; }
 .flourish path {
   stroke-dasharray: 230;
   stroke-dashoffset: 230;
@@ -620,8 +809,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   margin: 0;
   font-family: var(--font-display);
   font-size: 20px;
-  font-weight: 600;
-  letter-spacing: -.028em;
+  font-weight: 580;
+  letter-spacing: var(--track-tight);
 }
 .blank-slate p { margin: 0; color: var(--fg-3); font-size: 13.5px; max-width: 42ch; }
 .blank-slate .solid-btn { margin-top: 14px; }
@@ -630,13 +819,14 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 
 /* ============================================================ editor ==== */
 
-.app { display: grid; grid-template-columns: 1fr auto; height: 100%; }
+/* The desk runs edge to edge, behind the header and around the side panel,
+   so the white sheet is the brightest object in the window and the chrome
+   reads as graphite instruments laid on the same surface. */
+.app { display: grid; grid-template-columns: 1fr auto; height: 100%; background: var(--desk); }
 
 main { position: relative; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
-.editor { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.editor { position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0; }
 
-/* The desk. The tool slab rests on it and the pages sit below, so nothing
-   ever overlaps the writing surface. */
 .canvas-area {
   position: relative;
   flex: 1;
@@ -648,70 +838,147 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 .empty-state { display: grid; place-items: center; height: 100%; color: var(--fg-3); }
 
+/* No bar, no border: the header is the desk's top edge with the instruments
+   resting on it. */
 .editor-head {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: max(9px, var(--sat)) max(14px, var(--sar))
-           9px max(14px, var(--sal));
-  background: var(--surface);
-  border-bottom: 1px solid var(--line);
+  gap: 12px;
+  padding: max(8px, var(--sat)) max(12px, var(--sar))
+           4px max(10px, var(--sal));
+  background: var(--desk);
   flex: none;
 }
-.mark-btn { padding: 7px; }
+.head-lead { flex: 1; min-width: 140px; display: flex; align-items: center; gap: 4px; }
+.mark-btn { width: var(--hit); height: var(--hit); padding: 0; }
 .title {
   flex: 1;
   min-width: 0;
   font-family: var(--font-display);
-  font-size: 16px;
-  font-weight: 600;
-  letter-spacing: -.024em;
+  font-size: 17px;
+  font-weight: 580;
+  letter-spacing: -.028em;
+  color: var(--fg);
   background: none;
   border: 1px solid transparent;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: var(--r-sm);
+  text-overflow: ellipsis;
 }
-.title:hover { background: var(--surface-2); }
-.head-actions { display: flex; gap: 2px; align-items: center; }
+.title:hover { background: var(--tint); }
+.title:focus-visible { background: var(--surface); }
 
-/* -------------------------------------------------------- the island -- */
+.head-actions { display: flex; gap: 10px; align-items: center; flex: none; }
+.head-group { display: flex; gap: 0; align-items: center; }
+.head-group .ghost-btn { width: var(--hit); height: var(--hit); padding: 0; color: var(--fg-2); }
+.head-group .ghost-btn:hover:not(:disabled) { color: var(--fg); }
+/* The study tray: the panels that read your note back to you. One soft
+   capsule, so five icons read as one kind of thing. */
+.head-group.study {
+  padding: 2px;
+  border-radius: calc(var(--r-sm) + 2px);
+  background: var(--tint);
+}
+.head-group.study .ghost-btn { height: calc(var(--hit) - 4px); }
+.head-group.study .ghost-btn.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(19 28 40 / .12), 0 0 0 1px var(--line); }
+.head-group.study .ghost-btn:has(.study-label) { width: auto; padding: 0 12px 0 10px; gap: 6px; }
+.study-label { font-size: 13px; font-weight: 600; letter-spacing: -.01em; }
+.head-actions > .ghost-btn { width: var(--hit); height: var(--hit); padding: 0; }
+
+/* The header answers to the width of the editor column, not the window: an
+   open side panel on an iPad leaves ~830px, and nothing may be clipped. */
+.editor { container: editor / inline-size; }
+@container editor (max-width: 1000px) {
+  .head-actions { gap: 4px; }
+  .head-group.study .ghost-btn:has(.study-label) { width: calc(var(--hit) - 4px); padding: 0; }
+  .study-label { display: none; }
+}
+/* Narrower still: the zoom steppers fold away (pinch and the 100% reset stay),
+   and as a last resort the instruments scroll sideways rather than clip. */
+@container editor (max-width: 900px) {
+  .zoom .zoom-step { display: none; }
+  .head-lead { min-width: 72px; }
+  .head-actions { min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; }
+  .head-actions::-webkit-scrollbar { display: none; }
+}
+
+/* ------------------------------------------------------- record button -- */
+
+/* Record is the editor's one tactile surface: the accent, spent once. While
+   the mic is live it turns into a quiet graphite chip with a red pulse and
+   the running time: live state, not decoration. */
+.rec-btn { gap: 7px; height: var(--hit); padding: 0 16px 0 13px; flex: none; }
+.rec-label { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.rec-btn.recording {
+  background: var(--surface);
+  color: var(--fg);
+  border-radius: var(--r-pill);
+  border-color: transparent;
+  box-shadow: var(--float);
+  padding: 0 12px 0 14px;
+}
+.rec-btn.recording .rec-label { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: -.02em; }
+.rec-btn.recording .icon { color: var(--fg-3); }
+.rec-btn.recording:hover .icon { color: var(--danger); }
+.rec-dot {
+  width: 8px; height: 8px; flex: none;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: live-dot 1.6s var(--spread) infinite;
+}
+
+@media (max-width: 760px) {
+  /* Keep the label when recording — the running time is the point — but let
+     the idle button collapse to its icon on a narrow header. */
+  .rec-btn:not(.recording) .rec-label { display: none; }
+  .rec-btn:not(.recording) { padding: 0; width: var(--hit); }
+}
+
+/* -------------------------------------------------------- the tool dock -- */
 
 /* The tools are an object resting on the desk, not a band of chrome bolted
-   across the window. It sits in the flow rather than floating: this is a
-   writing surface, and anything hovering over the page is a region the user
-   cannot write on. Looking like an object is not worth costing them the paper.
+   across the window. It sits in the flow rather than floating over the page:
+   anything hovering over paper is a region the user cannot write on, and
+   looking like an object is not worth costing them the sheet.
 
-   Two deliberate rows, so the slab stays narrow enough to read as an object
-   instead of stretching back into a bar. */
+   Two rows: what you draw with, then the properties of what is in your hand,
+   set into a recessed tray so the eye reads them as secondary. */
 .toolbar {
   flex: none;
   align-self: center;
   width: max-content;
   max-width: calc(100% - 24px);
-  margin: 14px 0 2px;
+  margin: 6px 0 4px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 6px;
+  padding: 5px;
   background: var(--surface);
-  border-radius: var(--r-lg);
-  box-shadow: var(--lift-2);
+  border-radius: var(--r-md);
+  box-shadow: var(--float);
   animation: island-in var(--t-spread) var(--spread);
 }
 .toolbar-row {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 /* The properties row only exists for tools that have properties, so it comes
    and goes; it must not shove the page down when it does. */
-.toolbar-props { min-height: 30px; }
+.toolbar-props {
+  min-height: 38px;
+  margin-top: 5px;
+  padding: 3px 8px;
+  border-radius: calc(var(--r-md) - 5px);
+  background: var(--surface-2);
+}
+.toolbar-props:empty { display: none; }
 
 /* Moment 1 — ink from contact. One pill behind the row rather than a background
    on the active button, so switching tools slides instead of blinking. Every
-   tool button is the same width, so only the transform actually animates. */
+   tool button is the same width, so only the transform actually animates.
+   The pill is graphite: what is in your hand is not a call to action. */
 .tools { position: relative; display: flex; gap: 2px; }
 .tools-pill::before {
   content: '';
@@ -721,7 +988,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   height: 100%;
   width: var(--pill-w, 0);
   border-radius: var(--r-sm);
-  background: var(--accent-soft);
+  background: var(--tint-strong);
   opacity: var(--pill-o, 0);
   transform: translate3d(var(--pill-x, 0), 0, 0);
   transition: transform var(--t-contact) var(--contact), opacity var(--t-contact) var(--contact);
@@ -729,29 +996,43 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 .tool {
   position: relative;
-  padding: 9px;
+  width: var(--hit);
+  height: var(--hit);
+  padding: 0;
   color: var(--fg-2);
   border-radius: var(--r-sm);
   transition: color var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
 }
-.tool:hover:not(:disabled):not(.on) { background: var(--surface-2); color: var(--fg); }
-.tool.on { background: var(--accent-soft); color: var(--accent); }
+.tool:hover:not(:disabled):not(.on) { background: var(--tint); color: var(--fg); }
+.tool.on { background: var(--tint-strong); color: var(--fg); }
 /* In the tool row the sliding pill already paints the selection, so the button
    itself stays transparent or the highlight doubles up. */
 .tools-pill .tool.on { background: transparent; }
 
-.divider { width: 1px; align-self: stretch; margin: 4px 1px; background: var(--line); }
+.divider { width: 1px; align-self: stretch; margin: 8px 2px; background: var(--line); }
+.toolbar-props .divider { margin: 6px 2px; background: var(--line-strong); opacity: .6; }
 
-.swatches, .sizes { display: flex; gap: 6px; align-items: center; }
+.swatches, .sizes { display: flex; gap: 4px; align-items: center; }
+.swatches { gap: 7px; padding: 0 2px; }
 .swatch {
-  width: 21px; height: 21px; padding: 0;
+  width: 22px; height: 22px; padding: 0;
   border-radius: 50%;
-  border: 1px solid rgb(16 22 30 / .18);
+  border: none;
+  /* The ring is drawn inside, so black ink still has an edge on dark chrome
+     and white ink still has one on light chrome. */
+  box-shadow: inset 0 0 0 1px rgb(16 22 30 / .16), inset 0 0 0 1.5px rgb(255 255 255 / .1);
   position: relative;
   transition: transform var(--t-contact) var(--contact), box-shadow var(--t-contact) var(--contact);
 }
-.swatch:hover { transform: scale(1.14); }
-.swatch.on { transform: scale(1.1); box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* A finger-sized hit area around a pen-sized mark. */
+.swatch::before { content: ''; position: absolute; inset: -6px -4px; border-radius: 50%; }
+.swatch:hover { transform: scale(1.12); }
+.swatch.on {
+  transform: scale(1.06);
+  box-shadow: inset 0 0 0 1px rgb(16 22 30 / .16), 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--fg);
+}
+:root[data-theme='dark'] .swatch { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22); }
+:root[data-theme='dark'] .swatch.on { box-shadow: inset 0 0 0 1px rgb(255 255 255 / .22), 0 0 0 2px var(--surface-2), 0 0 0 3.5px var(--fg); }
 .swatch.custom {
   overflow: hidden;
   background: conic-gradient(#e03131, #f08c00, #2f9e44, #0c8599, #2f6fed, #9c36b5, #e03131);
@@ -761,12 +1042,12 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .size {
   position: relative;
   overflow: hidden;
-  width: 29px; height: 29px; padding: 0;
-  border-radius: var(--r-xs);
-  color: var(--fg-2);
+  width: 32px; height: 32px; padding: 0;
+  border-radius: var(--r-sm);
+  color: var(--fg-3);
 }
-.size:hover { background: var(--surface-2); color: var(--fg); }
-.size.on { color: var(--accent); }
+.size:hover { background: var(--tint); color: var(--fg); }
+.size.on { color: var(--fg); }
 /* The wash grows from the exact point the pointer landed, which is what a nib
    touching paper does. The origin is written per press by the pointer handler. */
 .size::after {
@@ -774,7 +1055,8 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  background: var(--accent-soft);
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(19 28 40 / .12), 0 0 0 1px var(--line);
   transform: scale(0);
   transform-origin: var(--ox, 50%) var(--oy, 50%);
   opacity: 0;
@@ -790,27 +1072,36 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 .size:hover span { transform: scale(1.15); }
 
-.zoom { display: flex; align-items: center; gap: 2px; }
-.head-actions .zoom { margin-right: 4px; }
+.zoom { display: flex; align-items: center; gap: 0; }
 .zoom-value {
-  min-width: 50px;
-  padding: 6px 0;
+  min-width: 48px;
+  height: var(--hit);
+  padding: 0 2px;
   font-size: 12.5px; font-weight: 600; color: var(--fg-3);
   font-variant-numeric: tabular-nums;
-  border-radius: var(--r-xs);
+  border-radius: var(--r-sm);
 }
-.zoom-value:hover { color: var(--fg); background: var(--surface-2); }
+.zoom-value:hover { color: var(--fg); background: var(--tint); }
 
+/* Transient progress ("Importing PDF… 3/12"): a chip resting on the desk
+   under the dock. */
 .status {
   flex: none;
   align-self: center;
-  margin: 6px 0 0;
-  padding: 7px 15px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  margin: 4px 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: min(560px, calc(100% - 32px));
+  padding: 8px 15px;
+  background: var(--glass-strong);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  color: var(--fg);
   font-size: 13px;
   font-weight: 500;
   border-radius: var(--r-pill);
+  box-shadow: var(--float);
   animation: arrive var(--t-spread) var(--spread);
 }
 
@@ -881,7 +1172,8 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   user-select: text;
   -webkit-touch-callout: default;
 }
-.page-active { box-shadow: 0 0 0 2px var(--accent); border-radius: 4px; }
+/* The page new images land on. Graphite, because it is a hint, not an action. */
+.page-active { box-shadow: 0 0 0 2px var(--tint-strong); border-radius: 4px; }
 
 /* Paper tooth. This is the one texture in the app and it is on the paper only,
    not on the chrome: a sheet with no grain reads as a white rectangle. Kept at
@@ -900,7 +1192,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* While the mic is live, every stroke is being timestamped against the audio.
    The sheet says so, rather than leaving that state stranded in the toolbar. */
-.page-slot.is-recording { box-shadow: var(--lift-paper), 0 0 0 2px color-mix(in srgb, var(--danger) 55%, transparent); }
+.page-slot.is-recording { box-shadow: var(--lift-paper), 0 0 0 1.5px color-mix(in srgb, var(--danger) 42%, transparent); }
 .page canvas { position: absolute; inset: 0; display: block; border-radius: 4px; }
 .page canvas.live { pointer-events: none; }
 .page .page-input {
@@ -932,14 +1224,27 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* --------------------------------------------------------- audiobar --- */
 
+/* The player is a tool floating over the desk, so it is glass: a capsule at
+   the bottom of the editor rather than a full-width strip of chrome. The
+   scroller already leaves 88px under the last page, so it never hides ink
+   that cannot be scrolled clear. */
 .audiobar {
-  display: flex; align-items: center; gap: 13px;
-  padding: 9px max(16px, var(--sar)) 9px max(16px, var(--sal));
-  border-top: 1px solid var(--line);
-  background: var(--surface);
-  flex-wrap: wrap;
-  flex: none;
+  position: absolute;
+  left: 50%;
+  bottom: max(14px, var(--sab));
+  transform: translateX(-50%);
+  z-index: var(--z-island);
+  width: min(760px, calc(100% - 28px));
+  display: flex; align-items: center; gap: 12px;
+  padding: 7px 8px 7px 8px;
+  border-radius: var(--r-pill);
+  background: var(--glass);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow: var(--float), var(--lift-2);
+  animation: arrive var(--t-spread) var(--spread);
 }
+.audiobar.is-recording { width: auto; max-width: calc(100% - 28px); padding-right: 18px; }
 .rec {
   width: 34px; height: 34px; padding: 0;
   border-radius: 50%;
@@ -952,193 +1257,390 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   background: var(--danger);
   color: #fff;
   border-color: var(--danger);
-  /* The only loop that survives: it reports live state, it does not decorate. */
   animation: rec-ring 1.9s var(--spread) infinite;
 }
+/* Play is the player's main control: solid graphite, round, finger-sized. */
 .play {
-  width: 34px; height: 34px; padding: 0;
+  width: var(--hit); height: var(--hit); padding: 0;
+  flex: none;
   border-radius: 50%;
-  border: 1px solid var(--line);
-  color: var(--fg-2);
-  background: var(--surface);
+  color: var(--bg);
+  background: var(--fg);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / .14);
 }
-.play:hover { background: var(--surface-2); color: var(--fg); border-color: var(--line-strong); }
+.play:hover { background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
 .rec-time {
   display: inline-flex; align-items: center; gap: 7px;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: var(--fg-3);
-  font-size: 13px;
-  font-weight: 500;
-}
-.blink { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--danger); }
-.scrub { flex: 1; min-width: 150px; accent-color: var(--accent); padding: 0; border: none; background: none; }
-.hint { color: var(--fg-3); font-size: 12.5px; }
-.replay {
-  border: 1px solid var(--line);
   color: var(--fg-2);
-  font-size: 13px;
-  padding: 7px 13px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+  white-space: nowrap;
+}
+.blink { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--danger); animation: live-dot 1.6s var(--spread) infinite; }
+
+/* The scrubber: a hairline track that fills in graphite, and a white bead. */
+.scrub {
+  flex: 1; min-width: 120px; height: 28px;
+  padding: 0; border: none; background: none;
+  -webkit-appearance: none; appearance: none;
+  --p: 0%;
+}
+.scrub::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 4px;
+  background: linear-gradient(to right, var(--fg-2) var(--p), var(--tint-strong) var(--p));
+}
+.scrub::-moz-range-track { height: 4px; border-radius: 4px; background: var(--tint-strong); }
+.scrub::-moz-range-progress { height: 4px; border-radius: 4px; background: var(--fg-2); }
+.scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px; margin-top: -6px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(16 22 30 / .14), 0 2px 6px rgb(16 22 30 / .24);
+}
+.scrub::-moz-range-thumb {
+  width: 16px; height: 16px; border: none; border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(16 22 30 / .14), 0 2px 6px rgb(16 22 30 / .24);
+}
+.scrub:focus-visible { outline: none; box-shadow: none; }
+.scrub:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px var(--accent-ring), 0 2px 6px rgb(16 22 30 / .24); }
+
+.hint { color: var(--fg-2); font-size: 12.5px; }
+.audiobar select { height: 32px; padding: 0 8px; font-size: 12.5px; border-radius: var(--r-pill); background: var(--tint); border-color: transparent; }
+.replay {
+  flex: none;
+  height: 34px;
+  border: none;
+  background: var(--tint);
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 560;
+  padding: 0 13px;
   border-radius: var(--r-pill);
 }
-.replay:hover { border-color: var(--line-strong); color: var(--fg); }
-.replay.on { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.replay:hover { background: var(--tint-strong); color: var(--fg); }
+.replay.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(19 28 40 / .12), 0 0 0 1px var(--line); }
 
 /* =========================================================== panels ==== */
 
+/* The side panel is a sheet lifted off the desk: inset from the window edge,
+   rounded, one soft float shadow, no border. It still takes its own column,
+   so it never covers the page you are writing on. */
 .rightbar {
-  width: 340px;
-  border-left: 1px solid var(--line);
+  width: 352px;
+  margin: 8px max(10px, var(--sar)) max(10px, var(--sab)) 0;
   background: var(--surface);
+  border-radius: var(--r-md);
+  box-shadow: var(--float);
   overflow: auto;
+  overscroll-behavior: contain;
   z-index: var(--z-panel);
   animation: panel-in var(--t-spread) var(--spread);
 }
-.panel { padding: 18px; display: flex; flex-direction: column; gap: 15px; }
-.panel-head { display: flex; align-items: center; justify-content: space-between; }
+.panel { padding: 16px 18px 20px; display: flex; flex-direction: column; gap: 16px; }
+.panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 32px; }
 .panel h3 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -.026em;
+  font-size: 18px;
+  font-weight: 580;
+  letter-spacing: var(--track-tight);
 }
+/* Section labels are quiet sentence-case, not tracked small caps: value
+   hierarchy does the work, nothing shouts. */
 .panel h4 {
-  margin: 0 0 8px;
-  font-size: 11.5px; font-weight: 600;
-  letter-spacing: .08em; text-transform: uppercase;
+  margin: 0 0 10px;
+  font-size: 12.5px; font-weight: 560;
+  letter-spacing: -.005em;
   color: var(--fg-3);
 }
 .panel input { width: 100%; }
 .panel form { display: flex; flex-direction: column; gap: 10px; }
-.panel section { border-top: 1px solid var(--line); padding-top: 16px; }
+.panel section { padding-top: 2px; }
+.panel section + section { border-top: 1px solid var(--line); padding-top: 16px; }
 .panel section button { border: 1px solid var(--line); color: var(--fg-2); }
-.panel section button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); background: var(--surface-2); }
+.panel section button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); background: var(--tint); }
 
-.seg { display: flex; background: var(--surface-3); border-radius: var(--r-sm); padding: 3px; gap: 3px; }
-.seg button { flex: 1; padding: 7px; font-size: 13.5px; color: var(--fg-3); border-radius: calc(var(--r-sm) - 3px); }
-.seg button:hover { color: var(--fg-2); }
-.seg button.on { background: var(--surface); color: var(--fg); }
+.panel-sub { margin-top: -8px; }
 
-.ai-actions { display: grid; gap: 7px; }
-.ai-actions button { justify-content: flex-start; border: 1px solid var(--line); color: var(--fg-2); }
-.ai-actions button:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); background: var(--surface-2); }
+/* A field with its icon and keycap inside it. */
+.field {
+  display: flex; align-items: center; gap: 9px;
+  padding: 0 8px 0 12px;
+  min-height: 42px;
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  color: var(--fg-3);
+  transition: border-color var(--t-contact) var(--contact), background var(--t-contact) var(--contact), box-shadow var(--t-contact) var(--contact);
+}
+.field:focus-within { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 0 0 3px var(--tint); }
+.field input, .panel .field input {
+  flex: 1; min-width: 0;
+  border: none; background: none; padding: 10px 0;
+  color: var(--fg);
+}
+.field input:focus-visible { outline: none; box-shadow: none; border: none; }
+.field .kbd { flex: none; }
+
+.seg { display: flex; background: var(--tint); border-radius: var(--r-sm); padding: 3px; gap: 3px; }
+.seg button { flex: 1; padding: 7px; font-size: 13px; color: var(--fg-2); border-radius: calc(var(--r-sm) - 3px); }
+.seg button:hover { color: var(--fg); }
+.seg button.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(19 28 40 / .12), 0 0 0 1px var(--line); }
+
+/* AI quick actions: a quiet list of rows, each an icon, a verb and a line on
+   what it produces. Ask is the panel's strong action, not these. */
+.ai-actions { display: grid; gap: 2px; margin: 0 -8px; }
+.panel .ai-actions button {
+  justify-content: flex-start;
+  gap: 12px;
+  min-height: var(--hit);
+  padding: 8px;
+  border: none;
+  border-radius: var(--r-sm);
+  color: var(--fg);
+  text-align: left;
+}
+.panel .ai-actions button:hover:not(:disabled) { background: var(--tint); border: none; }
+.ai-actions .act-icon {
+  display: grid; place-items: center;
+  width: 32px; height: 32px; flex: none;
+  border-radius: var(--r-sm);
+  background: var(--tint);
+  color: var(--fg-2);
+}
+.ai-actions .act-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ai-actions .act-name { font-size: 13.5px; font-weight: 560; }
+.ai-actions .act-desc { font-size: 12px; font-weight: 400; color: var(--fg-3); }
+.ai-actions .spin { margin-left: auto; }
+
+/* Ask your notes: the composer. */
+.composer {
+  display: flex; flex-direction: column; gap: 0;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid transparent;
+  transition: border-color var(--t-contact) var(--contact), background var(--t-contact) var(--contact), box-shadow var(--t-contact) var(--contact);
+}
+.composer:focus-within { background: var(--surface); border-color: var(--line-strong); box-shadow: 0 0 0 3px var(--tint); }
+.panel .composer input {
+  border: none; background: none;
+  padding: 13px 14px 6px;
+  font-size: 14px;
+}
+.panel .composer input:focus-visible { box-shadow: none; }
+.composer-foot { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 10px; }
+.composer-foot .kbd { margin-left: auto; }
+.panel .composer-foot .solid-btn { border: none; padding: 7px 15px; font-size: 13px; color: var(--bg); }
+.panel .composer-foot .solid-btn:hover:not(:disabled) { color: var(--bg); background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
+
+/* The scope switch is a real checkbox drawn as a toggle chip. */
+.scope {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
+  height: 28px; padding: 0 10px 0 6px;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--fg-2);
+  font-size: 12px; font-weight: 500;
+  cursor: pointer;
+  user-select: none;
+}
+.scope input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.scope .knob {
+  width: 26px; height: 16px; flex: none;
+  border-radius: 999px;
+  background: var(--tint-strong);
+  position: relative;
+  transition: background var(--t-contact) var(--contact);
+}
+.scope .knob::after {
+  content: ''; position: absolute; top: 2px; left: 2px;
+  width: 12px; height: 12px; border-radius: 50%;
+  background: var(--surface);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .25);
+  transition: transform var(--t-contact) var(--contact);
+}
+.scope input:checked + .knob { background: var(--fg-2); }
+.scope input:checked + .knob::after { transform: translateX(10px); }
+.scope input:focus-visible + .knob { box-shadow: 0 0 0 3px var(--accent-ring); }
+
+.answer {
+  display: flex; flex-direction: column; gap: 10px;
+  padding: 14px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  animation: arrive var(--t-spread) var(--spread);
+}
+
 .provider { color: var(--fg-3); font-size: 12px; }
 .prose { white-space: pre-wrap; font-size: 13.5px; line-height: 1.65; color: var(--fg-2); max-width: 62ch; }
+.answer .prose { color: var(--fg); }
 .prose.small { font-size: 12.5px; max-height: 270px; overflow: auto; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; }
 .tag {
-  background: var(--surface-3);
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 24px;
+  background: var(--tint);
   border-radius: var(--r-pill);
-  padding: 4px 11px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
   color: var(--fg-2);
 }
+.tag::before { content: '#'; color: var(--fg-3); font-weight: 400; }
 .check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--fg-3); }
 .check input { width: auto; }
 .ghost { border: 1px solid var(--line); color: var(--fg-2); }
 .ghost:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
-.linkish { padding: 0; color: var(--accent); font-size: 12.5px; font-weight: 500; }
-.linkish:hover { color: var(--accent-hi); }
+.linkish { padding: 0; color: var(--fg-2); font-size: 12.5px; font-weight: 500; text-decoration: underline; text-decoration-color: var(--line-strong); text-underline-offset: 3px; }
+.linkish:hover { color: var(--fg); text-decoration-color: currentColor; }
 
-.hits { display: flex; flex-direction: column; gap: 8px; }
+.hits { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .search-hit {
   text-align: left; display: block; width: 100%;
-  background: var(--surface-2);
-  border: 1px solid transparent;
-  padding: 11px 13px;
-  border-radius: var(--r-md);
+  background: none;
+  border: none;
+  padding: 11px 10px;
+  border-radius: var(--r-sm);
 }
-.search-hit:hover { border-color: var(--line-strong); background: var(--surface-3); }
+.search-hit:hover { background: var(--tint); }
 .search-hit .hit-title {
-  font-weight: 600;
-  display: flex; justify-content: space-between; gap: 8px;
+  font-weight: 560;
+  display: flex; align-items: center; gap: 8px;
   font-size: 14px;
   letter-spacing: -.012em;
+  color: var(--fg);
 }
-.score { color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 600; }
-.search-hit .hit-meta { color: var(--fg-3); font-size: 11.5px; margin-top: 1px; }
-.search-hit .hit-snippet { color: var(--fg-2); font-size: 12.5px; margin-top: 5px; line-height: 1.5; }
+.search-hit .hit-title > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.score { flex: none; }
+.search-hit .hit-meta { color: var(--fg-3); font-size: 12px; margin-top: 1px; }
+.search-hit .hit-snippet { color: var(--fg-2); font-size: 12.5px; margin-top: 6px; line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
 .card {
   display: block;
   width: 100%;
   text-align: left;
-  background: var(--surface-2);
-  border: 1px solid var(--line);
+  background: var(--surface);
+  border: none;
   border-radius: var(--r-lg);
-  padding: 20px;
-  min-height: 156px;
+  padding: 22px;
+  min-height: 170px;
   cursor: pointer;
-  transition: border-color var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
+  box-shadow: var(--float);
+  transition: box-shadow var(--t-spread) var(--spread), transform var(--t-contact) var(--contact);
 }
-.card:hover { border-color: var(--line-strong); background: var(--surface-3); }
-.card-front { font-weight: 600; margin-bottom: 13px; letter-spacing: -.014em; }
+.card:hover { box-shadow: var(--float), var(--lift-2); }
+.card-front { font-family: var(--font-display); font-size: 17px; font-weight: 560; margin-bottom: 14px; letter-spacing: -.02em; line-height: 1.35; }
 .card-back {
   border-top: 1px solid var(--line);
-  padding-top: 13px;
+  padding-top: 14px;
   color: var(--fg-2);
   font-size: 14px;
   animation: fade var(--t-contact) var(--contact);
 }
 .card-actions { display: flex; gap: 8px; }
-.card-actions button { flex: 1; border: 1px solid var(--line); color: var(--fg-2); }
-.card-actions button:hover { border-color: var(--line-strong); color: var(--fg); }
+.card-actions button { flex: 1; min-height: var(--hit); border: none; background: var(--tint); color: var(--fg); font-weight: 560; border-radius: var(--r-sm); }
+.card-actions button:hover { background: var(--tint-strong); }
+.card-actions button:last-child { background: var(--fg); color: var(--bg); }
+.card-actions button:last-child:hover { background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
 
 .page-add { display: flex; flex-wrap: wrap; gap: 6px; }
 .page-add button {
-  border: 1px solid var(--line);
+  border: none;
+  background: var(--tint);
   color: var(--fg-2);
-  font-size: 13px;
-  padding: 7px 12px;
+  font-size: 12.5px;
+  min-height: 32px;
+  padding: 0 12px 0 9px;
   border-radius: var(--r-pill);
   gap: 5px;
+  text-transform: capitalize;
 }
-.page-add button:hover { border-color: var(--line-strong); color: var(--fg); }
-.page-list { display: flex; flex-direction: column; gap: 3px; }
+.page-add button:hover { background: var(--tint-strong); color: var(--fg); }
+.page-list { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
 .page-row {
   display: flex; align-items: center; gap: 6px;
-  padding: 4px; border-radius: var(--r-xs);
+  padding: 3px; border-radius: var(--r-sm);
   transition: background var(--t-contact) var(--contact);
 }
-.page-row:hover { background: var(--surface-2); }
-.page-row.on { background: var(--accent-soft); }
-.page-jump { flex: 1; justify-content: flex-start; gap: 11px; font-size: 13.5px; }
+.page-row:hover { background: var(--tint); }
+.page-row.on { background: var(--tint-strong); }
+.page-jump { flex: 1; justify-content: flex-start; gap: 11px; font-size: 13.5px; min-height: 36px; }
 .idx { font-variant-numeric: tabular-nums; color: var(--fg-3); width: 20px; text-align: right; font-weight: 600; }
-.bg { color: var(--fg-3); font-size: 12.5px; }
-.page-row.on .idx, .page-row.on .bg { color: var(--accent); }
+.bg { color: var(--fg-2); font-size: 12.5px; text-transform: capitalize; }
+.page-row.on .idx, .page-row.on .bg { color: var(--fg); }
 .row-actions { display: flex; gap: 2px; align-items: center; }
-.row-actions button { padding: 6px; color: var(--fg-3); border-radius: var(--r-xs); }
-.row-actions button:hover:not(:disabled) { background: var(--surface-3); color: var(--fg); }
+.row-actions button { width: 32px; height: 32px; padding: 0; color: var(--fg-3); border-radius: var(--r-xs); }
+.row-actions button:hover:not(:disabled) { background: var(--tint-strong); color: var(--fg); }
 .row-actions select { padding: 5px 7px; font-size: 12px; border-radius: var(--r-xs); }
 
+/* --------------------------------------------------- lecture transcript -- */
+
+/* The transcript sits directly in the panel, not in a box inside a box. The
+   line being spoken is marked with a graphite rule and full-strength text;
+   everything else steps back a tone. */
 .transcript {
   display: flex; flex-direction: column; gap: 1px;
-  max-height: 52vh; overflow: auto;
-  border: 1px solid var(--line);
-  border-radius: var(--r-md);
-  padding: 5px;
-  background: var(--surface-2);
+  margin: 0 -8px;
 }
 .segment {
+  position: relative;
   display: grid; grid-template-columns: 40px 1fr auto; gap: 10px;
   align-items: start; text-align: left;
-  font-size: 13px; line-height: 1.55; padding: 8px 9px;
-  border-radius: var(--r-xs);
+  font-size: 13.5px; line-height: 1.55; padding: 9px 10px 9px 8px;
+  border-radius: var(--r-sm);
   transition: background var(--t-contact) var(--contact);
 }
-.segment:hover { background: var(--surface-3); }
-.segment.on { background: var(--accent-soft); }
-.seg-time { color: var(--fg-3); font-variant-numeric: tabular-nums; font-size: 11.5px; padding-top: 3px; font-weight: 500; }
-.segment.on .seg-time { color: var(--accent); }
+.segment::before {
+  content: '';
+  position: absolute; left: 0; top: 10px; bottom: 10px;
+  width: 2px; border-radius: 2px;
+  background: var(--fg);
+  transform: scaleY(0);
+  transition: transform var(--t-spread) var(--spread);
+}
+.segment:hover { background: var(--tint); }
+.segment.on { background: var(--tint); }
+.segment.on::before { transform: scaleY(1); }
+.seg-time { color: var(--fg-3); font: 500 11.5px/1 var(--font-mono); letter-spacing: -.02em; padding-top: 5px; }
+.segment.on .seg-time { color: var(--fg); }
 .seg-text { color: var(--fg-2); }
 .segment.on .seg-text { color: var(--fg); }
 .seg-ink {
-  display: inline-flex; align-items: center; gap: 3px;
-  color: var(--accent); font-size: 11px; font-weight: 600;
-  white-space: nowrap; padding-top: 2px;
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 20px; padding: 0 7px;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--fg-2); font-size: 11px; font-weight: 600;
+  white-space: nowrap; margin-top: 1px;
   font-variant-numeric: tabular-nums;
 }
+
+.lecture-run {
+  align-self: flex-start;
+  min-height: 36px;
+  padding: 0 14px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 560;
+}
+.lecture-run:hover:not(:disabled) { background: var(--tint-strong); }
+.lecture-run.solid-btn { background: var(--fg); color: var(--bg); padding: 0 18px; min-height: var(--hit); }
+.lecture-run.solid-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--fg) 86%, var(--bg)); }
+.live-follow { color: var(--fg); }
+.field-lg { min-height: 46px; }
+.field-lg input { font-size: 14.5px; }
+.empty-hits { padding: 8px 10px; }
+.rec-chip { height: 30px; padding: 0 12px; background: var(--tint); }
+.rec-chip .rec-time { color: var(--fg); font-weight: 600; }
 
 /* ============================================================ cloud ==== */
 
@@ -1166,8 +1668,12 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   .start-primary { min-height: 160px; }
 }
 
+@media (max-width: 1240px) {
+  .rightbar { width: 320px; }
+}
+
 @media (max-width: 900px) {
-  .rightbar { width: 306px; }
+  .rightbar { width: 312px; }
   .home-head {
     padding: max(12px, var(--sat)) max(20px, var(--sar))
              12px max(20px, var(--sal));
@@ -1182,8 +1688,9 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   .app { grid-template-columns: 1fr 0; }
   .rightbar {
     position: absolute; right: 0; top: 0;
-    height: 100%; width: min(330px, 90vw);
-    box-shadow: var(--lift-3);
+    height: calc(100% - 16px); width: min(340px, calc(100vw - 24px));
+    margin: 8px max(8px, var(--sar)) 8px 0;
+    box-shadow: var(--float), var(--lift-3);
   }
   .note-grid { grid-template-columns: repeat(auto-fill, minmax(134px, 1fr)); gap: 18px 14px; }
   .papers { grid-template-columns: repeat(auto-fill, minmax(80px, 1fr)); gap: 12px 10px; }
@@ -1196,10 +1703,10 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 
 @supports (-webkit-touch-callout: none) {
-  .audiobar { padding-bottom: max(9px, var(--sab)); }
+  .audiobar { bottom: max(14px, calc(var(--sab) + 6px)); }
   /* The home indicator sits over the end of the library, so give it room. */
   .home-body { padding-bottom: calc(80px + var(--sab)); }
-  .rightbar { padding-bottom: var(--sab); }
+  .rightbar { margin-bottom: max(10px, var(--sab)); }
 }
 
 /* ---------------------------------------------------- view transitions -- */
@@ -1240,18 +1747,20 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .class-card {
   position: relative;
   gap: 9px;
-  padding: 9px 13px;
-  border-color: var(--line);
+  min-height: var(--hit);
+  padding: 8px 14px;
+  border-color: transparent;
   border-radius: var(--r-pill);
-  background: var(--surface);
+  background: var(--tint);
   color: var(--fg-2);
   font-weight: 500;
 }
-.class-card:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
+.class-card:hover:not(:disabled) { background: var(--tint-strong); color: var(--fg); }
 .class-card.on {
-  background: var(--accent-soft);
+  background: var(--surface);
   border-color: transparent;
-  color: var(--accent);
+  color: var(--fg);
+  box-shadow: var(--float);
 }
 
 .class-dot {
@@ -1281,10 +1790,10 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   transition: opacity var(--t-contact) var(--contact), background var(--t-contact) var(--contact);
 }
 .class-card:hover .class-more, .class-card:focus-within .class-more { opacity: 1; }
-.class-more:hover { background: var(--surface-2); color: var(--fg); }
+.class-more:hover { background: var(--tint); color: var(--fg); }
 
-.class-card.new { border-style: dashed; color: var(--fg-3); }
-.class-card.new:hover { color: var(--accent); border-color: var(--accent); }
+.class-card.new { background: transparent; border-color: var(--line-strong); border-style: dashed; color: var(--fg-3); }
+.class-card.new:hover { color: var(--fg); background: transparent; border-color: var(--fg-3); }
 
 /* While a tile is in the air, every class says so — a still target is hard to
    aim at on a touchscreen. */
@@ -1397,38 +1906,8 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   color: var(--fg-2);
 }
 
-/* ------------------------------------------------------- record button --- */
-
-/* Recording used to hide behind an unlabelled circle in a corner while the
-   microphone icon in the header opened the transcript panel — so the obvious
-   control did the wrong thing and the right one was invisible. The header
-   button now records, and says so. */
-.rec-btn {
-  gap: 7px;
-  padding: 8px 12px;
-  border-color: var(--line);
-  color: var(--fg-2);
-}
-.rec-btn:hover:not(:disabled) { border-color: var(--line-strong); color: var(--fg); }
-.rec-label { font-size: 13px; font-variant-numeric: tabular-nums; }
-
-.rec-btn.recording {
-  background: var(--danger);
-  border-color: var(--danger);
-  color: #fff;
-  /* Same pulse as the round record control, on the shared curve. */
-  animation: rec-ring 1.9s var(--spread) infinite;
-}
-.rec-btn.recording:hover { background: var(--danger); color: #fff; }
-
-@media (max-width: 760px) {
-  /* Keep the label when recording — the running time is the point — but let
-     the idle button collapse to its icon on a narrow header. */
-  .rec-btn:not(.recording) .rec-label { display: none; }
-}
-
 /* The audio bar can be dismissed, so it needs a visible way out. */
-.bar-close { margin-left: auto; }
+.bar-close { margin-left: auto; flex: none; width: 34px; height: 34px; border-radius: 50%; }
 
 /* ---------------------------------------------------------------- review
    The daily flashcard queue. It gets a full screen rather than a side panel:
@@ -1440,21 +1919,22 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   align-items: center;
   gap: 7px;
   flex: none;
-  padding: 8px 12px;
-  border-radius: var(--r-md);
-  background: var(--accent-soft);
-  color: var(--accent);
+  min-height: var(--hit);
+  padding: 6px 8px 6px 13px;
+  border-radius: var(--r-pill);
+  background: var(--tint);
+  color: var(--fg);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -.01em;
 }
-.review-cue:hover { background: var(--accent-ring); }
+.review-cue:hover { background: var(--tint-strong); }
 .review-badge {
-  min-width: 19px;
-  padding: 0 5px;
+  min-width: 22px;
+  padding: 0 6px;
   border-radius: 999px;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fg);
+  color: var(--bg);
   font-size: 11.5px;
   line-height: 19px;
   text-align: center;
@@ -1496,18 +1976,19 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   width: 62px;
   height: 62px;
   border-radius: 999px;
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--tint);
+  color: var(--fg);
 }
 .review-primary {
   margin-top: 8px;
   padding: 11px 20px;
-  border-radius: var(--r-md);
-  background: var(--accent);
+  border-radius: var(--r-pill);
+  background: var(--btn-accent);
+  box-shadow: var(--btn-glow);
   color: var(--accent-ink);
   font-weight: 600;
 }
-.review-primary:hover { background: var(--accent-hi); }
+.review-primary:hover { filter: brightness(1.05); }
 
 .review-source {
   align-self: flex-start;
@@ -1519,7 +2000,7 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   padding: 5px 9px;
   border-radius: var(--r-md);
 }
-.review-source:hover { background: var(--surface-2); color: var(--fg); }
+.review-source:hover { background: var(--tint); color: var(--fg); }
 
 .review-card {
   flex: 1;
@@ -1531,12 +2012,13 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
   text-align: left;
   padding: 32px;
   background: var(--surface);
-  border: 1px solid var(--line);
+  border: none;
   border-radius: var(--r-lg);
+  box-shadow: var(--float);
   cursor: pointer;
-  transition: border-color var(--t-contact) var(--contact);
+  transition: box-shadow var(--t-spread) var(--spread);
 }
-.review-card:hover { border-color: var(--line-strong); }
+.review-card:hover { box-shadow: var(--float), var(--lift-2); }
 .review-front { font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -.018em; }
 .review-back {
   border-top: 1px solid var(--line);
@@ -1561,9 +2043,10 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 }
 .review-actions .grade small { font-size: 11.5px; font-weight: 400; color: var(--fg-2); }
 .review-actions .again:hover { border-color: var(--line-strong); background: var(--surface-2); }
-.review-actions .good { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-.review-actions .good small { color: inherit; opacity: .72; }
-.review-actions .good:hover { background: var(--accent-hi); }
+.review-actions .good { background: var(--btn-accent); box-shadow: var(--btn-glow); color: var(--accent-ink); border-color: transparent; }
+.review-actions .good small { color: inherit; opacity: .78; }
+.review-actions .good:hover { filter: brightness(1.05); }
+.review-actions .good:active:not(:disabled) { transform: translate3d(0, 1px, 0); }
 
 /* ------------------------------------------------- import feedback --- */
 
@@ -1777,18 +2260,22 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 
 /* ------------------------------------------- handwriting assist --- */
 
-.assist { display: flex; gap: 2px; }
+/* Steadying is a three-way setting, drawn as a segmented control; Shapes is
+   a separate on/off, drawn as a toggle beside it. Both graphite. */
+.assist { display: flex; gap: 2px; align-items: center; }
 .assist-btn {
-  padding: 5px 9px;
-  border-radius: var(--r-xs);
-  color: var(--fg-2);
+  min-height: 30px;
+  padding: 0 10px;
+  border-radius: var(--r-sm);
+  color: var(--fg-3);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 560;
   letter-spacing: -.01em;
   white-space: nowrap;
 }
-.assist-btn:hover { background: var(--surface-2); color: var(--fg); }
-.assist-btn.on { background: var(--accent-soft); color: var(--accent); }
+.assist-btn:hover { background: var(--tint); color: var(--fg); }
+.assist-btn.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 2px rgb(19 28 40 / .12), 0 0 0 1px var(--line); }
+.assist-btn:last-child { margin-left: 6px; }
 
 /* The arm the rotation grip sits on, and the grip itself. */
 .sel-arm {
@@ -1869,13 +2356,12 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 .bubble.tutor {
   align-self: flex-start;
   background: var(--surface-2);
-  border: 1px solid var(--line);
   border-bottom-left-radius: 5px;
 }
 .bubble.student {
   align-self: flex-end;
-  background: var(--accent);
-  color: var(--accent-ink);
+  background: var(--fg);
+  color: var(--bg);
   border-bottom-right-radius: 5px;
 }
 .bubble.thinking { color: var(--fg-3); font-style: italic; }
@@ -1883,27 +2369,33 @@ main { position: relative; min-width: 0; display: flex; flex-direction: column; 
 /* Ways in, for when "what are you stuck on" is itself the hard question. */
 .explainer-openers { display: flex; flex-direction: column; gap: 6px; }
 .explainer-openers button {
+  justify-content: flex-start;
   text-align: left;
-  padding: 10px 13px;
-  border-radius: var(--r-md);
-  border: 1px solid var(--line);
-  color: var(--fg-2);
+  min-height: var(--hit);
+  padding: 9px 14px;
+  border-radius: var(--r-pill);
+  border: none;
+  background: var(--tint);
+  color: var(--fg);
   font-size: 13.5px;
+  align-self: flex-start;
 }
-.explainer-openers button:hover { border-color: var(--line-strong); color: var(--fg); background: var(--surface-2); }
+.explainer-openers button:hover { background: var(--tint-strong); }
 
 .explainer-input { display: flex; gap: 8px; align-items: flex-end; padding-top: 8px; }
 .explainer-input textarea {
   flex: 1;
   resize: none;
-  padding: 9px 11px;
+  padding: 10px 12px;
   border-radius: var(--r-md);
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   background: var(--surface-2);
   color: var(--fg);
   font: inherit;
   font-size: 14px;
   line-height: 1.4;
 }
-.explainer-input textarea:focus { outline: none; border-color: var(--accent); }
+.explainer-input textarea:focus { outline: none; border-color: var(--line-strong); background: var(--surface); box-shadow: 0 0 0 3px var(--tint); }
+.composer-hint { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--fg-3); margin-top: -6px; }
+.composer-hint .kbds + .kbds, .composer-hint .kbds { margin-left: 2px; }
 .explainer-input .solid-btn { flex: none; padding: 10px 16px; }
