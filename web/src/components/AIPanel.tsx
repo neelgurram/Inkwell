@@ -8,6 +8,7 @@ import {
 import { useUI } from '../state/store'
 import { gradeCard } from '../study/scheduler'
 import { Icon } from './Icon'
+import { Kbd } from './Kbd'
 
 type Busy = null | 'transcribe' | 'summarize' | 'flashcards' | 'tags' | 'ask'
 
@@ -61,66 +62,24 @@ export function AIPanel({ noteId }: { noteId: string }) {
         </button>
       </div>
 
-      <div className="provider">Providers: {providers || '…'}</div>
-
-      <div className="ai-actions">
-        <button
-          disabled={busy !== null}
-          onClick={() =>
-            guard('transcribe', async () => {
-              await transcribeNote(noteId, (d, t) => setProgress(`page ${d}/${t}`))
-            })
-          }
-        >
-          {busy === 'transcribe' ? `Transcribing ${progress}…` : 'Transcribe handwriting'}
-        </button>
-
-        <button disabled={busy !== null} onClick={() => guard('summarize', async () => { await summarizeNote(noteId) })}>
-          {busy === 'summarize' ? 'Summarising…' : 'Summarise'}
-        </button>
-
-        <button
-          disabled={busy !== null}
-          onClick={() => guard('flashcards', async () => { await generateFlashcards(noteId) })}
-        >
-          {busy === 'flashcards' ? 'Writing cards…' : 'Make flashcards'}
-        </button>
-
-        <button
-          disabled={busy !== null}
-          onClick={() =>
-            guard('tags', async () => {
-              const r = await autoTagNote(noteId)
-              if (r.title && note.title.startsWith('Untitled')) await renameNote(noteId, r.title)
-            })
-          }
-        >
-          {busy === 'tags' ? 'Tagging…' : 'Auto-tag & title'}
-        </button>
-      </div>
-
-      {error && <div className="err block">{error}</div>}
-
-      {note.tags?.length ? (
-        <div className="tags">
-          {note.tags.map(t => (
-            <span className="tag" key={t}>
-              {t}
+      {/* Which models are actually reachable, as chips rather than a sentence. */}
+      <div className="chips panel-sub" aria-label="AI providers">
+        {!providers && <span className="chip"><span className="spin" aria-hidden="true" />Checking providers</span>}
+        {providers === 'backend unreachable' && <span className="chip warn"><span className="chip-dot" />Backend unreachable</span>}
+        {providers === 'offline fallback only' && <span className="chip warn"><span className="chip-dot" />Offline fallback only</span>}
+        {providers && providers !== 'backend unreachable' && providers !== 'offline fallback only' &&
+          providers.split(' → ').map((p, i) => (
+            <span className="chip good" key={p} title={i === 0 ? 'Tried first' : `Fallback ${i}`}>
+              <span className="chip-dot" />
+              {p}
             </span>
           ))}
-        </div>
-      ) : null}
-
-      {note.summary && (
-        <section>
-          <h4>Summary</h4>
-          <div className="prose">{note.summary}</div>
-        </section>
-      )}
+      </div>
 
       <section>
         <h4>Ask your notes</h4>
         <form
+          className="composer"
           onSubmit={e => {
             e.preventDefault()
             if (!question.trim()) return
@@ -133,23 +92,108 @@ export function AIPanel({ noteId }: { noteId: string }) {
           <input
             value={question}
             placeholder="e.g. what did I say about ATP synthase?"
+            aria-label="Ask a question about your notes"
             onChange={e => setQuestion(e.target.value)}
           />
-          <label className="check">
-            <input type="checkbox" checked={scopeAll} onChange={e => setScopeAll(e.target.checked)} />
-            Search every note, not just this one
-          </label>
-          <button type="submit" disabled={busy !== null}>
-            {busy === 'ask' ? 'Thinking…' : 'Ask'}
-          </button>
+          <div className="composer-foot">
+            <label className="scope">
+              <input type="checkbox" checked={scopeAll} onChange={e => setScopeAll(e.target.checked)} />
+              <span className="knob" aria-hidden="true" />
+              {scopeAll ? 'Every note' : 'This note'}
+            </label>
+            <Kbd keys={['↵']} />
+            <button type="submit" className="solid-btn" disabled={busy !== null}>
+              {busy === 'ask' ? <><span className="spin" aria-hidden="true" />Thinking</> : 'Ask'}
+            </button>
+          </div>
         </form>
         {answer && (
-          <div className="prose">
-            {answer.text}
-            <div className="fineprint">via {answer.provider}</div>
+          <div className="answer">
+            <div className="prose">{answer.text}</div>
+            <div className="chips">
+              <span className="chip"><Icon name="sparkle" size={12} />via {answer.provider}</span>
+              <span className="chip">{scopeAll ? 'All notes' : 'This note'}</span>
+            </div>
           </div>
         )}
       </section>
+
+      <section>
+        <h4>Generate</h4>
+        <div className="ai-actions">
+          <button
+            disabled={busy !== null}
+            onClick={() =>
+              guard('transcribe', async () => {
+                await transcribeNote(noteId, (d, t) => setProgress(`page ${d}/${t}`))
+              })
+            }
+          >
+            <span className="act-icon"><Icon name="pen" size={16} /></span>
+            <span className="act-text">
+              <span className="act-name">{busy === 'transcribe' ? `Transcribing ${progress}…` : 'Transcribe handwriting'}</span>
+              <span className="act-desc">Read the ink so search and AI can see it</span>
+            </span>
+            {busy === 'transcribe' && <span className="spin" aria-hidden="true" />}
+          </button>
+
+          <button disabled={busy !== null} onClick={() => guard('summarize', async () => { await summarizeNote(noteId) })}>
+            <span className="act-icon"><Icon name="pages" size={16} /></span>
+            <span className="act-text">
+              <span className="act-name">{busy === 'summarize' ? 'Summarising…' : 'Summarise'}</span>
+              <span className="act-desc">A short paragraph from ink and lecture</span>
+            </span>
+            {busy === 'summarize' && <span className="spin" aria-hidden="true" />}
+          </button>
+
+          <button
+            disabled={busy !== null}
+            onClick={() => guard('flashcards', async () => { await generateFlashcards(noteId) })}
+          >
+            <span className="act-icon"><Icon name="cards" size={16} /></span>
+            <span className="act-text">
+              <span className="act-name">{busy === 'flashcards' ? 'Writing cards…' : 'Make flashcards'}</span>
+              <span className="act-desc">Spaced-repetition cards from this note</span>
+            </span>
+            {busy === 'flashcards' && <span className="spin" aria-hidden="true" />}
+          </button>
+
+          <button
+            disabled={busy !== null}
+            onClick={() =>
+              guard('tags', async () => {
+                const r = await autoTagNote(noteId)
+                if (r.title && note.title.startsWith('Untitled')) await renameNote(noteId, r.title)
+              })
+            }
+          >
+            <span className="act-icon"><Icon name="text" size={16} /></span>
+            <span className="act-text">
+              <span className="act-name">{busy === 'tags' ? 'Tagging…' : 'Auto-tag & title'}</span>
+              <span className="act-desc">Name an untitled note and file it</span>
+            </span>
+            {busy === 'tags' && <span className="spin" aria-hidden="true" />}
+          </button>
+        </div>
+      </section>
+
+      {error && <div className="err block">{error}</div>}
+
+      {(note.summary || note.tags?.length) ? (
+        <section>
+          <h4>Summary</h4>
+          {note.tags?.length ? (
+            <div className="tags" style={{ marginBottom: note.summary ? 12 : 0 }}>
+              {note.tags.map(t => (
+                <span className="tag" key={t}>
+                  {t}
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {note.summary && <div className="prose">{note.summary}</div>}
+        </section>
+      ) : null}
 
       {note.transcript && (
         <section>
@@ -210,9 +254,8 @@ export function FlashcardsPanel({ noteId }: { noteId: string }) {
             <button onClick={() => void grade(false)}>Again</button>
             <button onClick={() => void grade(true)}>Good</button>
           </div>
-          <div className="fineprint">
-            {index + 1} / {cards.length}
-            {' · '}
+          <div className="chips">
+            <span className="chip">{index + 1} of {cards.length}</span>
             <button
               className="linkish"
               onClick={async () => {
@@ -222,7 +265,7 @@ export function FlashcardsPanel({ noteId }: { noteId: string }) {
                 }
               }}
             >
-              clear deck
+              Clear deck
             </button>
           </div>
         </>
